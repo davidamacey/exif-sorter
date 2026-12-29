@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193 AS build
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS build
 
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
@@ -7,7 +7,7 @@ COPY src ./src
 RUN python -m venv --without-pip /opt/exif-sorter \
     && pip --python /opt/exif-sorter install --no-cache-dir .
 
-FROM python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193 AS runtime
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS runtime
 
 LABEL org.opencontainers.image.title="EXIF Sorter" \
       org.opencontainers.image.description="Safely organize photos, videos, and audio into date folders" \
