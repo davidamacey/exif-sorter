@@ -1,0 +1,25 @@
+# Copies .github/dockerhub.md to the overview page on Docker Hub.
+name: Docker Hub overview
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/dockerhub.md, .github/workflows/dockerhub.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  overview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: davidamacey/exif-sorter
+          short-description: Safely sort photos, videos, and audio into date folders. Nothing is deleted by default.
+          readme-filepath: .github/dockerhub.md
