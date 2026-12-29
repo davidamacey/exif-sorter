@@ -12,7 +12,7 @@ See what would happen. Nothing is changed:
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" \
-  -v /path/to/import:/input:ro -v /path/to/library:/output:ro \
+  -v /path/to/import:/input:ro -v /path/to/library:/output \
   davidamacey/exif-sorter sort /input /output --dry-run
 ```
 

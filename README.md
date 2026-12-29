@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/davidamacey/exif-sorter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/davidamacey/exif-sorter/actions/workflows/ci.yml)
 [![Docs](https://github.com/davidamacey/exif-sorter/actions/workflows/docs.yml/badge.svg?branch=main)](https://davidamacey.github.io/exif-sorter/)
-[![PyPI version](https://img.shields.io/pypi/v/exif-sorter.svg)](https://pypi.org/project/exif-sorter/)
-[![PyPI downloads](https://img.shields.io/pypi/dm/exif-sorter.svg)](https://pypi.org/project/exif-sorter/)
-[![Python versions](https://img.shields.io/pypi/pyversions/exif-sorter.svg)](https://pypi.org/project/exif-sorter/)
+[![PyPI version](https://img.shields.io/pypi/v/exif-sorter)](https://pypi.org/project/exif-sorter/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/exif-sorter)](https://pypi.org/project/exif-sorter/)
+[![Python versions](https://img.shields.io/pypi/pyversions/exif-sorter)](https://pypi.org/project/exif-sorter/)
 [![Docker version](https://img.shields.io/docker/v/davidamacey/exif-sorter?label=docker&sort=semver)](https://hub.docker.com/r/davidamacey/exif-sorter)
 [![Docker pulls](https://img.shields.io/docker/pulls/davidamacey/exif-sorter)](https://hub.docker.com/r/davidamacey/exif-sorter)
 [![Docker image size](https://img.shields.io/docker/image-size/davidamacey/exif-sorter/latest)](https://hub.docker.com/r/davidamacey/exif-sorter)
