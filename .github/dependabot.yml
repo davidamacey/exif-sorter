@@ -12,6 +12,8 @@ updates:
     commit-message: {prefix: build}
   - package-ecosystem: pip
     directory: /
+    # Minimum versions rise only when needed: CI installs the newest anyway
+    versioning-strategy: increase-if-necessary
     schedule: {interval: weekly}
     commit-message: {prefix: build}
   - package-ecosystem: npm

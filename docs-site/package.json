@@ -25,7 +25,7 @@
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/tsconfig": "3.10.2",
     "@docusaurus/types": "3.10.2",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2"
   },
   "engines": {
     "node": ">=20.19"
@@ -33,6 +33,7 @@
   "//overrides": "domutils: GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr (fixed after 4.0.2). parse5: GHSA-wp8c-jm64-5g84 (fixed in 8.1.1). Docusaurus 3.10.2 reaches older ones through cheerio and html-webpack-plugin. 4.0 stopped re-exporting the type guards those still call, so compat/domutils adds them back to the fixed release. Drop all of it once Docusaurus no longer needs it.",
   "overrides": {
     "cross-spawn": "^7.1.1",
+    "css-what": "^8.1.0",
     "dompurify": "^3.5.0",
     "http-proxy-middleware": "^2.0.12",
     "lodash-es": "^4.18.0",

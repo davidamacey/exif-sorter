@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dedup --across-folders` and `dedup --quarantine`
 - `clean --dry-run`
 - Dates from XMP, PNG, and AVCHD metadata, and from more file name styles
-- Python 3.14, and tests on macOS
+- Python 3.14 and 3.15, and tests on macOS
 - [Documentation site](https://davidamacey.github.io/exif-sorter/)
 
 ### Changed
