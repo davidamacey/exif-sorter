@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "exif-sorter"
-version = "2.0.0"
+version = "2.0.1"
 description = "Safely organize photos, videos, and audio into date folders, audit a library, and set duplicates aside"
 readme = "README.md"
 license = "MIT"

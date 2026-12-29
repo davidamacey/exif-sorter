@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-29
+
+### Fixed
+
+- `audit --fix` moved photos out of labeled albums such as `2023/05 Beach/` when `--format` ended in a slash or had an extra `/` or `./` ([#12](https://github.com/davidamacey/exif-sorter/issues/12))
+- `--exclude ./Albums` and `--exclude Trips//Albums` matched nothing, so the album was not skipped
+- `sort` ended with an error after sorting a file whose extension is not valid text, and left empty source folders behind
+- `clean` gave exit code 0 when a file could not be removed
+
 ## [2.0.0] - 2026-12-28
 
 **Upgrade before you run 1.x again: it can delete files by mistake.** See
@@ -131,6 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - imohash (fast file hashing via sampling)
 - tqdm (progress bars and concurrent processing)
 
+[2.0.1]: https://github.com/davidamacey/exif-sorter/releases/tag/v2.0.1
 [2.0.0]: https://github.com/davidamacey/exif-sorter/releases/tag/v2.0.0
 [1.1.1]: https://github.com/davidamacey/exif-sorter/releases/tag/v1.1.1
 [1.1.0]: https://github.com/davidamacey/exif-sorter/releases/tag/v1.1.0
