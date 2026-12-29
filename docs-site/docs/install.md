@@ -9,11 +9,12 @@ You need Python 3.11 or later and [ExifTool](https://exiftool.org/).
 ```bash
 sudo apt install libimage-exiftool-perl   # Debian, Ubuntu
 brew install exiftool                     # macOS
+winget install OliverBetz.ExifTool        # Windows
 pip install exif-sorter
 exif-sorter --version
 ```
 
-Tests run on Linux and macOS. Windows is not tested. Use Docker there.
+Tests run on Linux, macOS, and Windows.
 
 ## Docker
 

@@ -7,6 +7,7 @@ so every candidate is compared byte for byte before anything is removed.
 from __future__ import annotations
 
 import logging
+import re
 from collections import defaultdict
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +16,7 @@ from os import listdir, path, sep
 from imohash import hashfile
 from tqdm import tqdm
 
-from .exif import SIDECAR_EXTENSIONS
+from .exif import SIDECAR_EXTENSIONS, owner_stems
 from .fileops import (
     DUPLICATES_FOLDER,
     Outcome,
@@ -28,6 +29,7 @@ from .fileops import (
     remove_duplicate,
     same_file,
 )
+from .folders import is_album, is_dated_album
 
 
 def is_sidecar(file: str) -> bool:
@@ -39,7 +41,10 @@ def find_sidecars(file: str) -> list[str]:
     """Find the sidecars of a photo or video."""
     if is_sidecar(file):
         return []
-    bases = (path.splitext(file)[0], file)
+    folder, name = path.split(path.splitext(file)[0])
+    bases = [path.join(folder, name), file]
+    if match := re.fullmatch(r"(IMG_)E?(\d+)", name, re.IGNORECASE):
+        bases.append(path.join(folder, "O".join(match.groups())))
     endings = [e for x in SIDECAR_EXTENSIONS for e in (x, x.upper())]
     return [b + e for b in bases for e in endings if path.isfile(b + e)]
 
@@ -171,22 +176,36 @@ class DuplicateFileRemover:
     def _has_owner(self, sidecar: str) -> bool:
         """Tell whether the photo of a sidecar is (still) beside it."""
         folder, name = path.split(sidecar)
-        stem = path.splitext(name)[0].lower()
+        stems = {s.lower() for s in owner_stems(path.splitext(name)[0])}
         for other in listdir(folder or "."):
             base, ext = path.splitext(other.lower())
             if (
                 ext not in SIDECAR_EXTENSIONS
-                and stem in (base, other.lower())
+                and stems & {base, other.lower()}
                 and path.join(folder, other) not in self._gone
             ):
                 return True
         return False
 
+    def _folder_rank(self, file: str) -> int:
+        """Rank a folder: lower is a better place to keep the only copy.
+
+        An album would miss its photo, a plain date folder would not.
+        """
+        if self.root is None:
+            return 0
+        folder = path.dirname(path.relpath(file, self.root))
+        if folder.startswith("00_"):
+            return 3
+        if is_dated_album(folder):
+            return 0
+        return 1 if not folder or is_album(folder) else 2
+
     def remove_duplicates(self) -> None:
-        """Remove duplicate files, keeping the shortest path.
+        """Remove duplicate files, keeping the one in the best place.
 
         A photo with an edit file is kept first, so that the edit still has
-        its photo afterwards.
+        its photo afterwards. Then one in an album, then the shortest path.
         """
         self._removed = 0
         # Sidecars last: one goes only after its photo has gone
@@ -196,7 +215,13 @@ class DuplicateFileRemover:
         for paths in groups:
             keepers: list[str] = []
             for file in sorted(
-                paths, key=lambda p: (not find_sidecars(p), len(p), p)
+                paths,
+                key=lambda p: (
+                    not find_sidecars(p),
+                    self._folder_rank(p),
+                    len(p),
+                    p,
+                ),
             ):
                 if not (is_sidecar(file) and self._has_owner(file)) and any(
                     self.remove_file(file, k) for k in keepers

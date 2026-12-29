@@ -16,6 +16,8 @@ exif-sorter sort SOURCE DEST [options]
 | `--day-begins HOUR` | Hours before this belong to the previous day. A date without a time stays on its day |
 | `--timezone`, `-z NAME` | Where the media was taken. Corrects [videos stored in UTC](../dates.md#videos-and-utc) |
 | `--from-date`, `--to-date` | Only process these days, `YYYY-MM-DD` |
+| `--into-albums` | Put a file in the album for its day. See [Albums](#albums) |
+| `--split-albums` | When you sort a library into itself, also empty folders that you named |
 | `--exclude`, `-x PATTERN` | Skip matching files and folders, by name or by path below the source, such as `Albums` or `Trips/Albums`. Can be repeated |
 | `--delete-duplicates` | Delete a source file whose exact copy is already sorted. Always asks |
 | `--log-file`, `-l` | Log path. Default `DEST/00_logs/sort_<time>.log` |
@@ -47,3 +49,21 @@ You can sort a library into itself to change its folder format:
 ```bash
 exif-sorter sort ~/Pictures ~/Pictures --format "%Y/%m" --dry-run
 ```
+
+## Albums
+
+A folder with more than a date in its name, such as `2023-07-01-05 Beach Week/` or `Wedding/`, is an album that you named. If an identical photo with the same name is already in an album in the destination, the new copy stays in the source.
+
+New photos go to date folders. With `--into-albums`, a photo goes to the album whose name has its day:
+
+| Album | Days |
+|-------|------|
+| `2023-07-01 Party` | 1 July |
+| `2023-07-01-05 Beach Week` | 1 to 5 July |
+| `2023-07-30-08-02 Road Trip` | 30 July to 2 August |
+| `2023-07-01 to 2023-07-05 Camp` | 1 to 5 July |
+| `2023-07 Summer`, `Wedding` | None: there is no full date |
+
+If no album or more than one has the day, the photo goes to the date folder. Try it with `--dry-run` first.
+
+If you sort a library into itself, or a folder that contains it, albums stay as they are. To sort one of them, give it as the source.

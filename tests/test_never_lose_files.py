@@ -41,8 +41,11 @@ def random_library(root: Path, rng: random.Random) -> None:
         "é.jpg",
         "noext",
         "a.xmp",
+        "IMG_1.jpg",
+        "IMG_O1.AAE",
     ]
     folders = ["", "2023-05-01", "2023-05-02", "2023-05-01 Trip", "x/y"]
+    folders += ["2023-05-01-03 Week", "Wedding"]
     folders += ["00_no_date_found", "00_media_error", "@eaDir", ".hidden"]
     large = bytes(200_000)  # Above the size from which imohash only samples
     contents = [b"", b"one", b"two", large, large[:50_000] + b"1" + large[1:]]
@@ -72,6 +75,9 @@ def test_every_file_survives_any_sequence(tmp_path: Path, monkeypatch, seed):
         ("sort", library, respelled, "-y"),
         ("sort", library, library, "-y", "-f", "%Y/%m"),
         ("sort", library, library / "2023", "-y"),
+        ("sort", inbox, library, "-y", "--into-albums"),
+        ("sort", library, library, "-y", "--into-albums", "--split-albums"),
+        ("audit", library, "-y", "--fix", "--split-albums"),
         ("dedup", library, "-y"),
         ("dedup", respelled, "-y", "--across-folders"),
         ("dedup", library, "-y", "-q", tmp_path / "work" / "aside"),
@@ -95,7 +101,7 @@ def test_deletion_keeps_one_of_each(tmp_path: Path, monkeypatch, seed):
     random_library(library, rng)
     before = set(tree(tmp_path / "work").values())
     for command in [
-        ("sort", inbox, library, "-y", "--delete-duplicates"),
+        ("sort", inbox, library, "-y", "--delete-duplicates", "--into-albums"),
         ("sort", library, f"{library}/.", "-y", "--delete-duplicates"),
         ("dedup", library, "-y", "--delete", "--across-folders"),
     ]:

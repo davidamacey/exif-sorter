@@ -27,6 +27,7 @@ Safely organize photos, videos, and audio recordings into date folders, using th
 - **Nothing is deleted unless you type the word `delete`.** Duplicates are set aside, not removed. `--yes` never approves a deletion.
 - **Nothing is overwritten.** Two different photos named `IMG_1.jpg` become `IMG_1.jpg` and `IMG_1_1.jpg`.
 - **Duplicates are compared byte for byte**, never only by name, size, or a hash.
+- **Albums stay whole.** A folder that you named, such as `2023-07-01-05 Beach/` or `Wedding/`, is never taken apart.
 - **Copies to another drive are checked** before the original is removed.
 - **Every change is logged**, and `undo` puts the files back.
 
@@ -39,6 +40,7 @@ With pip, on Python 3.11 or later. This also needs [ExifTool](https://exiftool.o
 ```bash
 sudo apt install libimage-exiftool-perl   # Debian, Ubuntu
 brew install exiftool                     # macOS
+winget install OliverBetz.ExifTool        # Windows
 
 pip install exif-sorter
 ```
@@ -78,10 +80,15 @@ exif-sorter sort SRC DEST --day-begins 4               # 2am belongs to the day 
 exif-sorter sort SRC DEST --timezone Europe/Berlin     # Correct the day of UTC videos
 exif-sorter sort SRC DEST --from-date 2023-01-01 --to-date 2023-12-31
 exif-sorter sort SRC DEST --exclude "*.txt" --exclude Albums
+exif-sorter sort SRC DEST --into-albums                # Use albums such as "2023-07-01-05 Beach"
 exif-sorter sort SRC DEST --yes                        # No prompt, for scripts
 ```
 
 Run `exif-sorter COMMAND --help` for all options.
+
+## Albums
+
+`sort` makes folders with only a date, such as `2023-07-03/`. A folder with more in its name is an album that you named, and every command leaves it whole. With `--into-albums`, a photo from 3 July goes to `2023-07-01-05 Beach/` instead of a new date folder. [More about albums](https://davidamacey.github.io/exif-sorter/docs/commands/sort#albums)
 
 ## Which date is used
 

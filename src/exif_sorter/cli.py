@@ -163,6 +163,8 @@ def cmd_sort(args: argparse.Namespace) -> None:
     sorter.to_date = args.to_date
     sorter.timezone = args.timezone
     sorter.exclude = args.exclude
+    sorter.split_albums = args.split_albums
+    sorter.into_albums = args.into_albums
     sorter.sort()
     report_failures(sorter.failed_files)
 
@@ -195,6 +197,7 @@ def cmd_audit(args: argparse.Namespace) -> None:
         args.day_begins,
         args.timezone,
         args.exclude,
+        args.split_albums,
     )
     if args.report and path.exists(args.report):
         raise FileExistsError(f"The report '{args.report}' already exists")
@@ -210,6 +213,9 @@ def cmd_audit(args: argparse.Namespace) -> None:
     print(f"\nMedia files checked: {len(entries)}")
     print(f"In the right folder: {counts[Status.OK]}")
     print(f"In the wrong folder: {counts[Status.MISPLACED]}")
+    print(
+        f"Another date, but in an album that you named: {counts[Status.ALBUM]}"
+    )
     print(f"No certain date, not judged: {counts[Status.UNCERTAIN]}")
     if args.timezone is None and any(
         entry.status is Status.UNCERTAIN
@@ -408,6 +414,16 @@ def main() -> None:
         action="store_true",
         help="Delete a source file if an identical copy is already sorted (default: leave it in the source). Always asks, even with --yes",
     )
+    sort_parser.add_argument(
+        "--into-albums",
+        action="store_true",
+        help="Put a file in the album for its day, such as '2023-07-01-05 Beach', if DEST has exactly one (default: a date folder)",
+    )
+    sort_parser.add_argument(
+        "--split-albums",
+        action="store_true",
+        help="When SOURCE is or contains DEST, also take files out of folders that you named (default: leave albums whole)",
+    )
     add_folder_options(sort_parser)
     add_exclude_option(sort_parser)
     sort_parser.add_argument(
@@ -439,6 +455,11 @@ def main() -> None:
         "--fix",
         action="store_true",
         help="Move misplaced files to the right folder (never deletes)",
+    )
+    audit_parser.add_argument(
+        "--split-albums",
+        action="store_true",
+        help="Also judge files in folders that you named, such as '2023-05-01 Beach' or 'Wedding' (default: leave albums whole)",
     )
     audit_parser.add_argument(
         "--report", "-r", metavar="FILE", help="Write all results to a CSV"

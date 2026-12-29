@@ -9,6 +9,7 @@ import threading
 from collections import defaultdict
 from datetime import date, datetime, tzinfo
 from os import W_OK, access, makedirs, path, rmdir, walk
+from pathlib import Path
 
 from tqdm.contrib.concurrent import thread_map
 
@@ -25,6 +26,7 @@ from .utils.fileops import (
     Placement,
     check_not_app_library,
     check_persistent,
+    files_identical,
     is_skipped_folder,
     iter_files,
     journal,
@@ -35,8 +37,10 @@ from .utils.fileops import (
 from .utils.folders import (
     ERROR_FOLDER,
     NO_DATE_FOLDER,
+    album_days,
     apply_day_begins,
     folder_for,
+    is_album,
     validate_date_format,
 )
 
@@ -116,6 +120,13 @@ class MediaFileSorter:
         # Where each file went, for the sidecars that follow it
         self._destinations: dict[str, str] = {}
         self._left_as_duplicate: set[str] = set()
+        self._in_albums: defaultdict[str, list[str]] = defaultdict(list)
+        self.kept_in_albums = 0
+        self.split_albums = False  # Also empty folders a person named
+        self.into_albums = False  # Put files in the album for their day
+        self._albums: list[tuple[date, date, str]] = []
+        self.into_albums_count = 0
+        self.several_albums = 0
 
         # One lock per destination folder: files for different days can be
         # copied at the same time, files for the same day cannot collide.
@@ -209,11 +220,16 @@ class MediaFileSorter:
             ext = "error"
 
         try:
+            plain = path.join(self.dest_dir, folder_name)
+            folder = self._album_for(dt) or plain if dt else plain
             self._place(
                 file,
-                path.join(self.dest_dir, folder_name),
+                folder,
                 ext,
                 self._sidecar_name(file, media_date),
+                None
+                if media_date and media_date.owner  # Goes with its photo
+                else self._copy_elsewhere(file, folder, plain),
             )
         except (OSError, OverflowError) as e:
             # A full disk or a missing permission is not the file's fault:
@@ -221,6 +237,111 @@ class MediaFileSorter:
             logging.error(f"Left in place, {file}: {e!s}")
             with self._counter_lock:
                 self.failed_files.append(file)
+
+    def _index_albums(self, files: list[str]) -> None:
+        """Find files in albums that have the name of a file to sort.
+
+        The files to sort themselves, and folders such as 00_import that hold
+        files still to be sorted, are not in an album yet.
+        """
+        wanted = {path.basename(file).lower() for file in files}
+        to_sort = {path.realpath(file) for file in files}
+        if not wanted or not path.isdir(self.dest_dir):
+            return
+        for file in iter_files(self.dest_dir):
+            name = path.basename(file).lower()
+            folder = path.dirname(path.relpath(file, self.dest_dir))
+            if (
+                name in wanted
+                and not folder.startswith("00_")
+                and is_album(folder, self.date_format)
+                and path.realpath(file) not in to_sort
+            ):
+                self._in_albums[name].append(file)
+
+    def _find_albums(self) -> None:
+        """Read the days of every album in the destination from its name."""
+        source = path.realpath(self.source_dir)
+        for root, dirs, _ in walk(self.dest_dir):
+            below = path.relpath(root, self.dest_dir)
+            for name in sorted(dirs):
+                folder = path.normpath(path.join(below, name))
+                full = path.join(self.dest_dir, folder)
+                if (
+                    is_skipped_folder(name)
+                    or folder.startswith("00_")
+                    or path.islink(full)
+                    or path.realpath(full) == source
+                ):
+                    dirs.remove(name)
+                elif is_album(folder, self.date_format):
+                    dirs.remove(name)  # Its subfolders are part of it
+                    days = album_days(name)
+                    if not days and not album_days(below.replace(os.sep, "-")):
+                        # "01 Beach" in 2023/07, but not "raw" in 2023/07/01
+                        days = album_days(folder.replace(os.sep, "-"))
+                    if days:
+                        self._albums.append((*days, full))
+
+    def _album_for(self, dt: datetime) -> str | None:
+        """Return the one album for a day, if photos go into albums."""
+        day = self._apply_day_begins(dt).date()
+        found = [
+            folder
+            for first, last, folder in self._albums
+            if first <= day <= last
+        ]
+        with self._counter_lock:
+            self.into_albums_count += len(found) == 1
+            self.several_albums += len(found) > 1
+        return found[0] if len(found) == 1 else None
+
+    def _copy_elsewhere(
+        self, file: str, folder: str, plain: str
+    ) -> str | None:
+        """Return an identical file in an album or in the date folder.
+
+        The folder that the file goes to is left to place_file.
+        """
+        if same_file(path.dirname(file) or ".", folder):
+            return None
+        name = path.basename(file)
+        candidates = list(self._in_albums.get(name.lower(), ()))
+        if folder != plain:
+            candidates.append(path.join(plain, name))
+        for other in candidates:
+            try:
+                if (
+                    path.isfile(other)
+                    and not same_file(file, other)
+                    and files_identical(file, other)
+                ):
+                    return other
+            except FileNotFoundError:
+                continue  # Moved on since the search
+        return None
+
+    def _without_albums(self, files: list[str]) -> list[str]:
+        """Leave out files in albums when a library is sorted in place.
+
+        A source inside the library was chosen by the user, so it is sorted
+        whatever its name.
+        """
+        source, dest = (
+            path.realpath(self.source_dir),
+            path.realpath(self.dest_dir),
+        )
+        if self.split_albums or not Path(dest).is_relative_to(source):
+            return files
+        kept = []
+        for file in files:
+            folder = path.relpath(path.dirname(path.realpath(file)), dest)
+            if folder.startswith("..") or not is_album(
+                folder, self.date_format
+            ):
+                kept.append(file)
+        self.kept_in_albums = len(files) - len(kept)
+        return kept
 
     def _sidecar_name(self, file: str, media_date: MediaDate | None) -> str:
         """Name a sidecar after its photo, which may have been renamed."""
@@ -231,18 +352,32 @@ class MediaFileSorter:
             raise OSError(f"{owner} stayed, so its sidecar stays too")
         return sidecar_name(file, owner, self._destinations[owner])
 
-    def _place(self, file: str, folder: str, kind: str, name: str) -> None:
-        """Move or copy a file into a folder and record what happened."""
+    def _place(
+        self,
+        file: str,
+        folder: str,
+        kind: str,
+        name: str,
+        copy: str | None = None,
+    ) -> None:
+        """Move or copy a file into a folder and record what happened.
+
+        ``copy`` is an identical file elsewhere in the library, if any.
+        """
         with self._counter_lock:
             lock = self._folder_locks[folder]
         # Log inside the lock: undo needs the order in which things happened
         with lock:
-            placed: Placement = place_file(
-                file,
-                folder,
-                move=self.move_files,
-                dry_run=self.dry_run,
-                name=name,
+            placed: Placement = (
+                Placement(Outcome.DUPLICATE, copy)
+                if copy
+                else place_file(
+                    file,
+                    folder,
+                    move=self.move_files,
+                    dry_run=self.dry_run,
+                    name=name,
+                )
             )
             if placed.outcome is Outcome.PLACED:
                 action = "MOVED" if self.move_files else "COPIED"
@@ -320,6 +455,12 @@ class MediaFileSorter:
         )
         for kind, count in sorted(self.files_by_type.items()):
             lines.append(f"  {kind or '(no extension)'}: {count}")
+        if self.into_albums:
+            lines += [
+                f"Files that belong in an album: {self.into_albums_count}",
+                "Several albums for the day, so in the date folder: "
+                f"{self.several_albums}",
+            ]
         lines.append(f"Already in the right folder: {self.already_in_place}")
         fate = (
             "deleted"
@@ -358,7 +499,18 @@ class MediaFileSorter:
             if path.realpath(file) != log_path
         ]
 
+        media_files = self._without_albums(media_files)
+        self._index_albums(media_files)
+        if self.into_albums:
+            self._find_albums()
+            print(f"Albums with a date in their name: {len(self._albums)}")
+
         print(f"Found {len(media_files)} files to process")
+        if self.kept_in_albums:
+            print(
+                f"Left in folders that you named: {self.kept_in_albums}. "
+                "To sort one of them, give it as the source."
+            )
 
         if skipped:
             print("Skipped: " + ", ".join(skipped))

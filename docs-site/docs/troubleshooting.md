@@ -26,6 +26,14 @@ Their time is stored in UTC. See [Videos and UTC](dates.md#videos-and-utc).
 
 Search the log for `ERROR`. Fix the cause, such as a full disk, and run the command again. Files already moved are not affected.
 
+### `audit` does not move files out of a folder
+
+The folder has more than a date in its name, so it counts as an [album](commands/sort.md#albums). Add `--split-albums` to move files out of albums too.
+
+### A photo did not go into its album
+
+`--into-albums` needs exactly one album with the day in its name. Run with `--dry-run` to see how many albums it finds, and how many files have several.
+
 ### A run did the wrong thing
 
 Reverse it with [`undo`](commands/undo.md).

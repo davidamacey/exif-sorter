@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-29
+
+Folders that you named, such as `2023-07-01-05 Beach/` or `Wedding/`, now stay whole in every command.
+
+### Added
+
+- `sort --into-albums`: puts a photo in the album for its day, if exactly one album has that day in its name. Understands ranges such as `2023-07-01-05 Beach/`
+- `--split-albums` for `audit` and `sort`: judges folders that you named like date folders, as 2.0 did
+- Windows is tested
+
+### Changed
+
+- `audit --fix` moves files only out of plain date folders. Files with another date in a folder that you named are counted, and have the status `album` in the report
+- `sort` of a library into itself leaves folders that you named alone
+- `sort` finds an identical photo that is already in an album, and leaves the new copy in the source
+- `dedup --across-folders` keeps the copy in an album, not the one in the date folder
+
+### Fixed
+
+- iPhone edit files named `IMG_O1234.AAE` were sorted by their own date instead of with `IMG_1234` or `IMG_E1234`
+- `audit` on Windows showed folders of nested formats as `2023\12`
+
 ## [2.0.1] - 2026-12-29
 
 ### Fixed
@@ -140,6 +162,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - imohash (fast file hashing via sampling)
 - tqdm (progress bars and concurrent processing)
 
+[2.1.0]: https://github.com/davidamacey/exif-sorter/releases/tag/v2.1.0
 [2.0.1]: https://github.com/davidamacey/exif-sorter/releases/tag/v2.0.1
 [2.0.0]: https://github.com/davidamacey/exif-sorter/releases/tag/v2.0.0
 [1.1.1]: https://github.com/davidamacey/exif-sorter/releases/tag/v1.1.1

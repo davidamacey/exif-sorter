@@ -28,4 +28,4 @@ Logs are kept in `00_logs/` in the mounted library.
 
 To be sure that a run cannot change anything, mount the folder read-only: `-v ~/Pictures:/data:ro`.
 
-Use a version tag such as `davidamacey/exif-sorter:2.0.1` in scripts.
+Use a version tag such as `davidamacey/exif-sorter:2.1.0` in scripts.

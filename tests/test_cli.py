@@ -143,6 +143,8 @@ class TestCmdSort:
             to_date=None,
             timezone=None,
             delete_duplicates=False,
+            split_albums=False,
+            into_albums=False,
             exclude=[],
             yes=False,
         )
@@ -180,6 +182,8 @@ class TestCmdSort:
             to_date=None,
             timezone=None,
             delete_duplicates=False,
+            split_albums=False,
+            into_albums=False,
             exclude=[],
             yes=False,
         )
@@ -215,6 +219,8 @@ class TestCmdSort:
             to_date=None,
             timezone=None,
             delete_duplicates=False,
+            split_albums=False,
+            into_albums=False,
             exclude=[],
             yes=False,
         )
@@ -250,6 +256,8 @@ class TestCmdSort:
             to_date=None,
             timezone=None,
             delete_duplicates=False,
+            split_albums=False,
+            into_albums=False,
             exclude=[],
             yes=True,
         )
@@ -281,6 +289,8 @@ class TestCmdSort:
             to_date=None,
             timezone=None,
             delete_duplicates=False,
+            split_albums=False,
+            into_albums=False,
             exclude=[],
             yes=False,
         )
@@ -313,6 +323,8 @@ class TestCmdSort:
             to_date=date(2023, 12, 31),
             timezone=None,
             delete_duplicates=False,
+            split_albums=False,
+            into_albums=False,
             exclude=[],
             yes=False,
         )
@@ -345,6 +357,8 @@ class TestCmdSort:
             to_date=None,
             timezone=None,
             delete_duplicates=False,
+            split_albums=False,
+            into_albums=False,
             exclude=[],
             yes=False,
         )

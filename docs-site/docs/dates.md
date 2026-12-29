@@ -17,7 +17,7 @@ The first date found in this order is used:
 
 The modification date often changes when files are copied or synced. `sort` uses it as a last resort, and `audit` does not trust it.
 
-Edit files (`.AAE`, `.XMP`, `.THM`) take the date of the photo with the same name in the same folder. If the photo has to be renamed because its name is taken, the edit file is renamed with it.
+Edit files (`.AAE`, `.XMP`, `.THM`) take the date of the photo with the same name in the same folder. If the photo has to be renamed because its name is taken, the edit file is renamed with it. An iPhone's `IMG_O1234.AAE` goes with `IMG_1234` or `IMG_E1234`.
 
 ## Videos and UTC
 

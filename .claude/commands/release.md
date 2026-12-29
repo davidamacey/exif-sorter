@@ -13,7 +13,7 @@ scripts/release/smoke_test_image.sh exif-sorter:rc
 scripts/release/trivy_gate.sh --allowlist scripts/release/trivy-allowlist.txt exif-sorter:rc
 ```
 
-Also run the tests on a Mac, from a clone of the commit to release. The macOS workflow on GitHub does not block publishing, so this is the check that counts. Do not release if it fails:
+Also run the tests on a Mac and on Windows, from a clone of the commit to release. Those workflows on GitHub do not block publishing, so this is the check that counts. Do not release if one fails. On Windows the programs are in `.venv\Scripts`:
 
 ```bash
 python3.14 -m venv .venv && .venv/bin/pip install -e ".[dev]"
