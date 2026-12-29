@@ -5,12 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Changed
-
-- The Docker image uses Python 3.15, and the tests run on it
-
 ## [2.0.0] - 2026-12-28
 
 **Upgrade before you run 1.x again: it can delete files by mistake.** See
@@ -36,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dedup --across-folders` and `dedup --quarantine`
 - `clean --dry-run`
 - Dates from XMP, PNG, and AVCHD metadata, and from more file name styles
-- Python 3.14, and tests on macOS
+- Python 3.14 and 3.15, and tests on macOS
 - [Documentation site](https://davidamacey.github.io/exif-sorter/)
 
 ### Changed
