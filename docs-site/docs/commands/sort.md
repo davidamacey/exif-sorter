@@ -16,7 +16,7 @@ exif-sorter sort SOURCE DEST [options]
 | `--day-begins HOUR` | Hours before this belong to the previous day. A date without a time stays on its day |
 | `--timezone`, `-z NAME` | Where the media was taken. Corrects [videos stored in UTC](../dates.md#videos-and-utc) |
 | `--from-date`, `--to-date` | Only process these days, `YYYY-MM-DD` |
-| `--exclude`, `-x PATTERN` | Skip matching files and folders. Can be repeated |
+| `--exclude`, `-x PATTERN` | Skip matching files and folders, by name or by path below the source, such as `Albums` or `Trips/Albums`. Can be repeated |
 | `--delete-duplicates` | Delete a source file whose exact copy is already sorted. Always asks |
 | `--log-file`, `-l` | Log path. Default `DEST/00_logs/sort_<time>.log` |
 | `--yes`, `-y` | Skip the prompt for moving |

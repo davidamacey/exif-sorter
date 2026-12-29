@@ -398,7 +398,12 @@ class MediaFileSorter:
         print("\n".join(summary))
         if self.log_file:
             # Append: the application log goes to the same file
-            with open(self.log_file, "a") as log:
+            with open(
+                self.log_file,
+                "a",
+                encoding="utf-8",
+                errors="backslashreplace",
+            ) as log:
                 log.write("\n".join(summary) + "\n")
             print(f"Log written to '{self.log_file}'")
 

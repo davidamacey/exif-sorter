@@ -9,7 +9,7 @@ exif-sorter audit ~/Pictures --timezone America/New_York
 exif-sorter audit ~/Pictures --timezone America/New_York --fix
 ```
 
-Give the same `--format` and `--day-begins` that you sorted with.
+Give the same `--format` and `--day-begins` that you sorted with. A slash at the end of the format makes no difference.
 
 | Result | Meaning | With `--fix` |
 |--------|---------|--------------|
@@ -17,7 +17,7 @@ Give the same `--format` and `--day-begins` that you sorted with.
 | In the wrong folder | A trustworthy date says otherwise | Moved |
 | No certain date | Only a modification date, or a video time that may be UTC | Stays |
 
-Folders you named yourself count as right: `2023-12-25 Christmas/` and `2023-12-25/raw/` both hold 25 December. An album with no date in its name, such as `Wedding/`, does not: its files are moved to their dates. To keep an album, add `--exclude Wedding`.
+Folders you named yourself count as right: `2023-12-25 Christmas/` and `2023-12-25/raw/` both hold 25 December. An album with no date in its name, such as `Wedding/`, does not: its files are moved to their dates. An album of several days, such as `2023-07-01-05 Beach Week/`, counts only for its first day: photos of the other days are moved. To keep an album, add `--exclude Wedding` or `--exclude "2023-07-01-05*"`. Run without `--fix` first to see what would move.
 
 If an exact copy is already in the right folder, the misplaced file stays. Run [`dedup --across-folders`](dedup.md) to set it aside.
 
