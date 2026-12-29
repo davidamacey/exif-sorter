@@ -60,6 +60,8 @@ FILENAME_DATE_PATTERNS: list[str] = [
     r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)",  # 2023-12-25 (no time)
 ]
 
+# iPhones keep the first edit of IMG_1234 (or IMG_E1234) in IMG_O1234.AAE
+_ORIGINAL_EDIT = re.compile(r"(IMG_)(O)(\d+)", re.IGNORECASE)
 _BATCH_SIZE = 100
 _MAX_EXIFTOOL_PROCESSES = 8
 
@@ -269,6 +271,15 @@ def _read_tags(files: Sequence[str]) -> dict[str, dict[str, Any]]:
     return result
 
 
+def owner_stems(sidecar_stem: str) -> list[str]:
+    """Return the names, without ending, that the photo can have."""
+    match = _ORIGINAL_EDIT.fullmatch(sidecar_stem)
+    if not match:
+        return [sidecar_stem]
+    start, _, number = match.groups()
+    return [sidecar_stem, start + number, f"{start}E{number}"]
+
+
 def _match_sidecars(dates: dict[str, MediaDate]) -> None:
     """Give each sidecar the date of its photo so the two stay together."""
     owners: defaultdict[tuple[str, str], list[str]] = defaultdict(list)
@@ -284,8 +295,15 @@ def _match_sidecars(dates: dict[str, MediaDate]) -> None:
             owners[folder, path.basename(file).lower()].append(file)
 
     for file in sidecars:
-        stem = path.splitext(path.basename(file))[0].lower()
-        candidates = owners.get((path.dirname(file), stem), [])
+        stem = path.splitext(path.basename(file))[0]
+        candidates = next(
+            (
+                found
+                for name in owner_stems(stem)
+                if (found := owners.get((path.dirname(file), name.lower())))
+            ),
+            [],
+        )
         if candidates:
             # A photo before the video of a Live Photo
             best = max(candidates, key=lambda f: dates[f].reliable)
@@ -304,7 +322,12 @@ def sidecar_name(sidecar: str, owner: str, owner_dest: str) -> str:
         return name
     if path.splitext(name)[0].lower() == old.lower():
         return new + ext  # IMG_1.jpg.xmp
-    return path.splitext(new)[0] + ext
+    old_stem, new_stem = path.splitext(old)[0], path.splitext(new)[0]
+    stem = path.splitext(name)[0]
+    if stem.lower() != old_stem.lower():
+        # IMG_O1234.AAE keeps its O: only the number at the end is new
+        return stem + new_stem.removeprefix(old_stem) + ext
+    return new_stem + ext
 
 
 def read_media_dates(

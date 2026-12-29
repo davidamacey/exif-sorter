@@ -78,6 +78,7 @@ exif-sorter sort SRC DEST --day-begins 4               # 2am belongs to the day 
 exif-sorter sort SRC DEST --timezone Europe/Berlin     # Correct the day of UTC videos
 exif-sorter sort SRC DEST --from-date 2023-01-01 --to-date 2023-12-31
 exif-sorter sort SRC DEST --exclude "*.txt" --exclude Albums
+exif-sorter sort SRC DEST --into-albums              # Use albums such as "2023-07-01-05 Beach"
 exif-sorter sort SRC DEST --yes                        # No prompt, for scripts
 ```
 

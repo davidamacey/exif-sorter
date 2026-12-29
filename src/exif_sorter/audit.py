@@ -19,7 +19,7 @@ from .utils.fileops import (
     journal,
     place_file,
 )
-from .utils.folders import folder_for, validate_date_format
+from .utils.folders import folder_for, is_album, validate_date_format
 
 
 class Status(Enum):
@@ -28,6 +28,7 @@ class Status(Enum):
     OK = "ok"
     MISPLACED = "misplaced"
     UNCERTAIN = "uncertain"
+    ALBUM = "album"  # Another date, but in a folder that a person named
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ class LibraryAuditor:
         day_begins: int = 0,
         timezone: tzinfo | None = None,
         exclude: Sequence[str] = (),
+        split_albums: bool = False,
     ) -> None:
         """Set up an audit of a library folder.
 
@@ -76,6 +78,7 @@ class LibraryAuditor:
             day_begins: Hour when a day starts
             timezone: Zone to convert UTC video times to
             exclude: Glob patterns of files and folders to skip
+            split_albums: Judge folders that a person named like all others
         """
         if not path.isdir(library):
             raise NotADirectoryError(f"Not a directory: {library}")
@@ -84,6 +87,7 @@ class LibraryAuditor:
         self.day_begins = day_begins
         self.timezone = timezone
         self.exclude = exclude
+        self.split_albums = split_albums
         self.failed_files: list[str] = []
 
     def audit(self, show_progress: bool = False) -> list[AuditEntry]:
@@ -104,10 +108,12 @@ class LibraryAuditor:
         folder = path.relpath(path.dirname(file), self.library)
         if _is_in_folder(folder, expected):
             status = Status.OK
-        elif media_date.reliable:
-            status = Status.MISPLACED
-        else:
+        elif not media_date.reliable:
             status = Status.UNCERTAIN
+        elif not self.split_albums and is_album(folder, self.date_format):
+            status = Status.ALBUM
+        else:
+            status = Status.MISPLACED
         return AuditEntry(file, status, expected, media_date)
 
     def fix(self, entries: list[AuditEntry]) -> Counter[Outcome]:

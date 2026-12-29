@@ -2,7 +2,7 @@
 title: dedup
 ---
 
-Finds exact copies and moves the extra ones to `00_duplicates/`, in the same folder structure. The file with the shortest path stays.
+Finds exact copies and moves the extra ones to `00_duplicates/`, in the same folder structure. A copy in an album that you named, such as `2023-07-01 Party/`, stays before one in a date folder. Otherwise the file with the shortest path stays.
 
 ```bash
 exif-sorter dedup ~/Pictures --dry-run

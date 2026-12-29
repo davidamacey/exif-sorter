@@ -506,7 +506,7 @@ class TestFailures:
 
     def test_audit_fix_blocked_folder(self, tmp_path: Path, monkeypatch):
         library = tmp_path / "library"
-        make_jpeg(library / "x" / "a.jpg", "2023:05:01 10:00:00")
+        make_jpeg(library / "2023-06-09" / "a.jpg", "2023:05:01 10:00:00")
         (library / "2023-05-01").write_text("a file, not a folder")
         before = tree(library)
         assert run(monkeypatch, "audit", library, "--fix", "-y") == 1

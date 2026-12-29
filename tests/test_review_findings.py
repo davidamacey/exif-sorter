@@ -271,7 +271,8 @@ class TestSidecars:
     @pytest.mark.parametrize("command", ["sort", "audit"])
     def test_edit_follows_a_renamed_photo(self, tmp_path: Path, command: str):
         library, day = tmp_path / "lib", "2023:05:01 10:00:00"
-        source = library / "wrong" if command == "audit" else tmp_path / "in"
+        wrong = library / "2023-06-09"
+        source = wrong if command == "audit" else tmp_path / "in"
         make_jpeg(library / "2023-05-01/IMG_1.jpg", day, "first")
         write(library / "2023-05-01/IMG_1.AAE", "first edit")
         make_jpeg(source / "IMG_1.jpg", day, "second")
