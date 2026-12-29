@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import os
-import pty
 import subprocess
 import sys
 import time
@@ -31,10 +30,12 @@ def work_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("TZ", "UTC")
     monkeypatch.setattr("builtins.input", lambda _: "delete")
     monkeypatch.setattr("exif_sorter.cli.is_terminal", lambda: True)
-    time.tzset()
+    if sys.platform != "win32":
+        time.tzset()
     yield folder
     monkeypatch.undo()
-    time.tzset()
+    if sys.platform != "win32":
+        time.tzset()
 
 
 def run(monkeypatch: pytest.MonkeyPatch, *args: object) -> int:
@@ -200,6 +201,9 @@ class TestSort:
         assert "MOVED" in log and "b.jpg" in log
         assert "Failed and left in place: 1" in log
 
+    @pytest.mark.skipif(
+        sys.platform == "win32", reason="Windows refuses such file names"
+    )
     def test_line_break_in_name_is_not_an_exiftool_option(
         self, temp_source_dir: Path, temp_dest_dir: Path, monkeypatch
     ):
@@ -310,7 +314,7 @@ class TestAudit:
 
         with open(work_dir / "r.csv", newline="") as f:
             rows = {
-                os.path.relpath(r["file"], library): r["status"]
+                Path(r["file"]).relative_to(library).as_posix(): r["status"]
                 for r in csv.DictReader(f)
             }
         assert rows == {
@@ -394,6 +398,18 @@ def test_clean_dry_run(tmp_path: Path, monkeypatch):
 class TestUndo:
     def cli(self, *args: object) -> int:
         """Run in a separate process at a terminal, typing "delete"."""
+        if sys.platform == "win32":  # It has no pty
+            code = (
+                "from exif_sorter import cli; "
+                "cli.is_terminal = lambda: True; cli.main()"
+            )
+            return subprocess.run(
+                [sys.executable, "-c", code, *map(str, args)],
+                input=b"delete\n",
+                timeout=60,
+            ).returncode
+        import pty
+
         keyboard, terminal = pty.openpty()
         os.write(keyboard, b"delete\n")
         try:
@@ -411,7 +427,8 @@ class TestUndo:
         make_jpeg(src / "a" / "IMG_1.jpg", "2023:05:01 10:00:00", "one")
         make_jpeg(src / "b" / "IMG_1.jpg", "2023:05:01 10:00:00", "two")
         make_jpeg(src / "c" / "IMG_1.jpg", "2023:05:01 10:00:00", "two")
-        make_jpeg(src / "é -> \n.jpg", "2023:05:02 10:00:00")
+        odd = "é.jpg" if sys.platform == "win32" else "é -> \n.jpg"
+        make_jpeg(src / odd, "2023:05:02 10:00:00")
         before = tree(src)
 
         delete = "--delete-duplicates"
@@ -465,7 +482,8 @@ def test_clean_reports_failure(tmp_path: Path, monkeypatch):
 
 
 @pytest.mark.skipif(
-    sys.platform == "darwin", reason="macOS refuses such file names"
+    sys.platform in ("darwin", "win32"),
+    reason="macOS and Windows refuse such file names",
 )
 def test_sort_finishes_with_an_extension_that_is_not_text(
     temp_source_dir: Path, temp_dest_dir: Path, monkeypatch

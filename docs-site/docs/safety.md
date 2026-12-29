@@ -16,6 +16,8 @@ title: How your files are protected
 
 **Links and system folders are left alone.** This covers symbolic links, hidden folders, and NAS folders such as `@eaDir` and `#recycle`.
 
+**Albums stay whole.** A folder with more than a date in its name, such as `2023-07-01-05 Beach/` or `Wedding/`, was named by a person. `audit --fix` moves nothing out of it, `dedup` keeps its copy before one in a date folder, and `sort` empties it only if you give it as the source. `--split-albums` turns this off for `audit` and `sort`.
+
 **App libraries stay whole.** Apple Photos, Aperture, and Lightroom libraries are skipped, because taking photos out of them breaks them. To get photos out of one, name it as the source of `sort --copy`.
 
 **Undo checks what it moves.** The log holds a fingerprint of each file. Undo leaves a file alone if it was edited or replaced since.

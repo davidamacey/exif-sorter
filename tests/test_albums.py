@@ -15,6 +15,8 @@ from exif_sorter.utils.folders import album_days, is_album, is_dated_album
 
 from .media import make_jpeg, tree
 
+# Windows spells it differently
+UNPADDED_DAY = "%#d" if sys.platform == "win32" else "%-d"
 DAY1, DAY3 = "2018:07:01 10:00:00", "2018:07:03 10:00:00"
 
 ALBUMS = [
@@ -99,7 +101,7 @@ def test_audit_fix_moves_from_plain_date_folders(
         ("2018/july", "%Y/%B", False),
         ("2018/July Beach", "%Y/%B", True),
         ("2018/2018-07-01", "%Y/%Y-%m-%d", False),
-        ("1 July 2018", "%-d %B %Y", False),
+        ("1 July 2018", f"{UNPADDED_DAY} %B %Y", False),
         ("Photos/2018", "Photos/%Y", False),
         ("Photos/2018 Beach", "Photos/%Y", True),
         ("2018-07-01 Sunday", "%Y-%m-%d %A", False),

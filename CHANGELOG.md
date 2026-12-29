@@ -13,6 +13,7 @@ Folders that you named, such as `2023-07-01-05 Beach/` or `Wedding/`, now stay w
 
 - `sort --into-albums`: puts a photo in the album for its day, if exactly one album has that day in its name. Understands ranges such as `2023-07-01-05 Beach/`
 - `--split-albums` for `audit` and `sort`: judges folders that you named like date folders, as 2.0 did
+- Windows is tested
 
 ### Changed
 
@@ -24,6 +25,7 @@ Folders that you named, such as `2023-07-01-05 Beach/` or `Wedding/`, now stay w
 ### Fixed
 
 - iPhone edit files named `IMG_O1234.AAE` were sorted by their own date instead of with `IMG_1234` or `IMG_E1234`
+- `audit` on Windows showed folders of nested formats as `2023\12`
 
 ## [2.0.1] - 2026-12-29
 

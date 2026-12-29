@@ -61,11 +61,10 @@ def folder_for(dt: datetime, date_format: str, day_begins: int = 0) -> str:
     """Return the folder name, relative to the destination, for a date.
 
     ``%Y/%m/`` and ``./%Y//%m`` give the same name as ``%Y/%m``, so that it
-    can be compared with a path on disk.
+    can be compared with a path on disk. It has "/" on every system.
     """
-    return path.normpath(
-        apply_day_begins(dt, day_begins).strftime(date_format)
-    )
+    folder = apply_day_begins(dt, day_begins).strftime(date_format)
+    return path.normpath(folder).replace(path.sep, "/")
 
 
 @cache
@@ -75,8 +74,9 @@ def _date_folder_pattern(date_format: str) -> re.Pattern[str]:
     strptime cannot do this: it refuses %Y/%Y-%m-%d and %-d.
     """
     days = [datetime(2024, 1, 1) + timedelta(days=n) for n in range(366)]
+    date_format = path.normpath(date_format).replace(path.sep, "/")
     pattern = ""
-    for part in re.split(r"(%[-#_0^]?[A-Za-z%])", path.normpath(date_format)):
+    for part in re.split(r"(%[-#_0^]?[A-Za-z%])", date_format):
         texts = {re.escape(day.strftime(part)) for day in days if part}
         shapes = {re.sub(r"\d", r"\\d", text) for text in texts}
         pattern += f"(?:{'|'.join(sorted(shapes))})"

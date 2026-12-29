@@ -35,6 +35,7 @@ People run this on photos they cannot replace.
 - Every move, copy, and delete goes through `utils/fileops.py`. `tests/test_never_lose_files.py` enforces it.
 - No media file is deleted by default. `--delete` and `--delete-duplicates` need the typed word `delete`; `--yes` must never approve it.
 - Never overwrite, and never treat files as identical without comparing every byte.
+- A folder that a person named (`is_album`) is never emptied, unless `--split-albums` or the user gives it as the source.
 - `--dry-run` changes nothing.
 - Every change is logged with `journal()`, so that `undo` can reverse it.
 - An `OSError` leaves the file in place and gives exit code 1.
@@ -49,7 +50,7 @@ People run this on photos they cannot replace.
 - `utils/fileops.py`: the file safety layer
 - `utils/exif.py`: dates from metadata, file name, then modification date
 - `utils/duplicates.py`: imohash finds candidates, a byte comparison decides
-- `utils/folders.py`: date to folder name
+- `utils/folders.py`: date to folder name, and what counts as an album
 
 Dates are local time. `QuickTime:CreateDate` is UTC and is converted only with `--timezone`. The full order is in `docs-site/docs/dates.md`.
 

@@ -40,7 +40,7 @@ const promises = [
 
 const commands = [
   {name: 'sort', text: 'Move or copy an import into date folders.', example: 'exif-sorter sort ~/import ~/Pictures'},
-  {name: 'audit', text: 'Find files that are in the wrong date folder, and fix them.', example: 'exif-sorter audit ~/Pictures --fix'},
+  {name: 'audit', text: 'Find files in the wrong date folder, and fix them. Albums that you named stay whole.', example: 'exif-sorter audit ~/Pictures --fix'},
   {name: 'dedup', text: 'Set exact copies aside to look through.', example: 'exif-sorter dedup ~/Pictures'},
   {name: 'undo', text: 'Put files back where they were before a run.', example: 'exif-sorter undo 00_logs/sort_….log'},
 ];
