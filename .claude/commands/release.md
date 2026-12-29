@@ -2,121 +2,40 @@
 
 Help me release a new version of exif-sorter. This is a fully automated release pipeline.
 
-## Pre-release Checklist
-
-Before starting, verify:
-1. All changes are committed and pushed to main
-2. All tests pass locally: `pytest tests/ -v`
-3. Linting passes: `ruff check src/`
-
-## Release Steps
-
-### 1. Determine Version Number
-
-Follow semantic versioning (MAJOR.MINOR.PATCH):
-- **PATCH** (1.0.x): Bug fixes, no new features
-- **MINOR** (1.x.0): New features, backward compatible
-- **MAJOR** (x.0.0): Breaking changes
-
-### 2. Update Version Numbers
-
-Update version in TWO files (they must match):
-- `pyproject.toml`: `version = "X.Y.Z"`
-- `src/exif_sorter/__init__.py`: `__version__ = "X.Y.Z"`
-
-### 3. Update CHANGELOG.md
-
-Add a new section at the top following Keep a Changelog format:
-
-```markdown
-## [X.Y.Z] - YYYY-MM-DD
-
-### Added
-- New features
-
-### Changed
-- Changes to existing features
-
-### Fixed
-- Bug fixes
-```
-
-Don't forget to add the version link at the bottom:
-```markdown
-[X.Y.Z]: https://github.com/davidamacey/exif-sorter/releases/tag/vX.Y.Z
-```
-
-### 4. Commit the Release
+## 1. Check
 
 ```bash
-git add -A
-git commit -m "Release vX.Y.Z - Brief description"
-git push
+.venv/bin/pre-commit run --all-files
+.venv/bin/pre-commit run --all-files --hook-stage pre-push
+.venv/bin/pytest -n auto --cov
+docker build -t exif-sorter:rc .
+scripts/release/smoke_test_image.sh exif-sorter:rc
+scripts/release/trivy_gate.sh --allowlist scripts/release/trivy-allowlist.txt exif-sorter:rc
 ```
 
-### 5. Create and Push Tag
+## 2. Prepare
 
-This triggers the automated release pipeline:
+- Set `version` in `pyproject.toml`. It is the only place.
+- Add a `CHANGELOG.md` section and its link at the bottom.
+- Commit as `chore(release): vX.Y.Z`, push to main, and wait until CI passes.
+
+## 3. Release
 
 ```bash
-git tag -a vX.Y.Z -m "Release vX.Y.Z - Brief description"
+git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
+gh run watch
+gh release create vX.Y.Z --title "vX.Y.Z" --notes-file NOTES
 ```
 
-### 6. Create GitHub Release
+The tag runs all checks again, compares the tag with the version, then publishes to PyPI and Docker Hub (amd64, arm64).
+
+## 4. Verify
 
 ```bash
-gh release create vX.Y.Z --title "vX.Y.Z - Brief Title" --notes "$(cat <<'EOF'
-## What's New
-
-### Added
-- Feature 1
-- Feature 2
-
-### Fixed
-- Bug fix 1
-
-**Full Changelog**: https://github.com/davidamacey/exif-sorter/compare/vPREVIOUS...vX.Y.Z
-EOF
-)"
-```
-
-## Automated Pipeline
-
-When you push a tag (v*), GitHub Actions automatically:
-
-1. **lint**: Runs ruff on source code
-2. **test**: Runs pytest on Python 3.11, 3.12, 3.13
-3. **publish**:
-   - Verifies tag version matches pyproject.toml
-   - Builds package with `python -m build`
-   - Uploads to PyPI via twine
-4. **docker**:
-   - Waits 30s for PyPI propagation
-   - Builds multi-arch image (amd64, arm64)
-   - Pushes to Docker Hub as `davidamacey/exif-sorter:latest` and `:X.Y.Z`
-
-## Required Secrets
-
-These must be configured in GitHub repo settings:
-- `PYPI_API_TOKEN`: PyPI API token (scope: project exif-sorter)
-- `DOCKERHUB_USERNAME`: DockerHub username
-- `DOCKERHUB_TOKEN`: DockerHub access token
-
-## Verification
-
-After release completes, verify:
-
-```bash
-# Check PyPI
-pip index versions exif-sorter
-
-# Check Docker Hub
-docker pull davidamacey/exif-sorter:latest
-docker run --rm davidamacey/exif-sorter:latest --version
-
-# Check GitHub
-gh release view vX.Y.Z
+python3 -m venv /tmp/verify && /tmp/verify/bin/pip install exif-sorter==X.Y.Z
+/tmp/verify/bin/exif-sorter --version
+scripts/release/smoke_test_image.sh davidamacey/exif-sorter:X.Y.Z
 ```
 
 ## Rollback (if needed)
