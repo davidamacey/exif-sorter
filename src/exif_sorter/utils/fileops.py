@@ -159,12 +159,18 @@ def iter_files(
     delete the real photo and keep the link.
     """
 
+    # "./Albums/" and "Albums" are the same folder
+    patterns = [
+        path.normpath(pattern).replace(os.sep, "/").lower()
+        for pattern in exclude
+    ]
+
     def excluded(root: str, name: str) -> bool:
         below = path.relpath(path.join(root, name), directory)
         candidates = (name.lower(), below.replace(os.sep, "/").lower())
         return any(
-            fnmatch(candidate, pattern.rstrip("/").lower())
-            for pattern in exclude
+            fnmatch(candidate, pattern)
+            for pattern in patterns
             for candidate in candidates
         )
 

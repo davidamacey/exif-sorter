@@ -42,5 +42,11 @@ def apply_day_begins(dt: datetime, day_begins: int) -> datetime:
 
 
 def folder_for(dt: datetime, date_format: str, day_begins: int = 0) -> str:
-    """Return the folder name, relative to the destination, for a date."""
-    return apply_day_begins(dt, day_begins).strftime(date_format)
+    """Return the folder name, relative to the destination, for a date.
+
+    ``%Y/%m/`` and ``./%Y//%m`` give the same name as ``%Y/%m``, so that it
+    can be compared with a path on disk.
+    """
+    return path.normpath(
+        apply_day_begins(dt, day_begins).strftime(date_format)
+    )

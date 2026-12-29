@@ -339,6 +339,36 @@ class TestAudit:
         # The identical copy is reported, never deleted
         assert "2023-06-09/ok.jpg" in after
 
+    @pytest.mark.parametrize("fmt", ["%Y/%m/", "./%Y//%m", "%Y/%m/."])
+    def test_fix_keeps_albums_however_the_format_is_written(
+        self, tmp_path: Path, monkeypatch, fmt: str
+    ):
+        """#12: a trailing slash moved photos out of labeled albums."""
+        lib = tmp_path / "library"
+        make_jpeg(lib / "2023/05 Beach/20230501.jpg")
+        make_jpeg(lib / "2023/05/01/20230501_raw.jpg")
+        make_jpeg(lib / "2023/06/20230501_other.jpg")
+
+        args = ("audit", lib, "--format", fmt, "--fix", "-y")
+        assert run(monkeypatch, *args) == 0
+        assert names(lib) == {
+            "2023/05 Beach/20230501.jpg",
+            "2023/05/01/20230501_raw.jpg",
+            "2023/05/20230501_other.jpg",
+        }
+
+    @pytest.mark.parametrize("pattern", ["./Wedding", "Trips//Wedding/"])
+    def test_fix_keeps_excluded_albums_however_they_are_written(
+        self, tmp_path: Path, monkeypatch, pattern: str
+    ):
+        lib = tmp_path / "library"
+        album = os.path.normpath(pattern)
+        make_jpeg(lib / album / "20230501.jpg")
+        before = tree(lib)
+        args = ("audit", lib, "--exclude", pattern, "--fix", "-y")
+        assert run(monkeypatch, *args) == 0
+        assert names(lib) == set(before)
+
     def test_fix_needs_confirmation(self, library: Path, monkeypatch):
         def no_terminal(_):
             raise EOFError
@@ -420,6 +450,34 @@ class TestUndo:
         assert self.cli("undo", "s.log", "-y") == 1
         assert photo.read_text() == "new file"
         assert names(temp_dest_dir) == {"2023-05-01/a.jpg"}
+
+
+def test_clean_reports_failure(tmp_path: Path, monkeypatch):
+    store = tmp_path / ".DS_Store"
+    store.write_text("x")
+
+    def refuse(_):
+        raise PermissionError("read-only share")
+
+    monkeypatch.setattr("exif_sorter.utils.dsstore.remove", refuse)
+    assert run(monkeypatch, "clean", tmp_path, "-y") == 1
+    assert store.exists()
+
+
+@pytest.mark.skipif(
+    sys.platform == "darwin", reason="macOS refuses such file names"
+)
+def test_sort_finishes_with_an_extension_that_is_not_text(
+    temp_source_dir: Path, temp_dest_dir: Path, monkeypatch
+):
+    """The summary could not be written to the log, so sort failed."""
+    folder = temp_source_dir / "sub"
+    folder.mkdir()
+    (folder / os.fsdecode(b"IMG_20230501.\xff")).write_bytes(b"x")
+    assert run(monkeypatch, "sort", temp_source_dir, temp_dest_dir, "-y") == 0
+    (log,) = (temp_dest_dir / "00_logs").iterdir()
+    assert "Files found: 1" in log.read_text("utf-8")
+    assert not folder.exists()
 
 
 def test_exclude_and_system_folders(
