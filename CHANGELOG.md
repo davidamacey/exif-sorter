@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-28
+
+**Upgrade before you run 1.x again: it can delete files by mistake.** See
+[Upgrade from 1.x](https://davidamacey.github.io/exif-sorter/docs/upgrading).
+
+### Security
+
+- `sort --dry-run` deleted the source file when an identical copy was already sorted
+- `sort` deleted files already in place when source and destination were the same folder written in two ways
+- `dedup` deleted files after comparing only samples of them. Every byte is now compared
+- `dedup` could delete a photo and keep a symbolic link to it
+- `dedup` could delete the `.AAE` or `.XMP` edit file of a different photo
+- `sort` in Docker moved files into the container, where they were lost, if the destination was not mounted
+- `sort` took photos out of Apple Photos and Lightroom libraries. They are now skipped
+- A line break in a file name could pass options to exiftool
+
+### Added
+
+- `audit` command: finds files in the wrong date folder, moves them with `--fix`, and writes a CSV with `--report`
+- `undo` command: reverses a `sort`, `audit --fix`, or `dedup` from its log
+- `--timezone`: corrects the day of videos that store UTC
+- `--exclude`: skips files and folders by pattern
+- `dedup --across-folders` and `dedup --quarantine`
+- `clean --dry-run`
+- Dates from XMP, PNG, and AVCHD metadata, and from more file name styles
+- Python 3.14, and tests on macOS
+- [Documentation site](https://davidamacey.github.io/exif-sorter/)
+
+### Changed
+
+- **Breaking:** `dedup` moves copies to `00_duplicates/`. `--delete` deletes them
+- **Breaking:** `sort` leaves already sorted copies in the source. `--delete-duplicates` deletes them
+- **Breaking:** deletion needs the typed word `delete`. `--yes` does not approve it, and `clean` now asks
+- **Breaking:** a date in the file name wins over the modification date
+- **Breaking:** logs go to `00_logs/` in the library and list every change
+- **Breaking:** exit code 1 when a prompt is declined or a file failed
+- **Breaking:** the Docker image runs as user 1000. Use `--user "$(id -u):$(id -g)"`
+- **Breaking:** `remove_duplicates_in_directory` returns the count and the failed files
+- `dedup` also checks files directly in the directory
+- Edit files (`.AAE`, `.XMP`, `.THM`) go with their photo
+- NAS and system folders such as `@eaDir` and `#recycle` are skipped, and so are hidden folders
+- exiftool reads files in batches and not one process for each file
+- The Docker image is built from the source of its release, without pip
+
+### Fixed
+
+- The summary overwrote the log, so errors were lost
+- `sort --copy` removed `.DS_Store` files from the source
+- A full disk or missing permission moved files to `00_media_error/`. They now stay in place
+- A file that was still being written during a move to another drive lost its last part
+- `--day-begins` moved files whose date has no time to the previous day
+- `--from-date` and `--to-date` ignored `--day-begins`
+- A year-only ID3 tag stopped the search for a date
+- A `--format` such as `/%Y` could write outside the destination
+- Wrong paths printed a traceback
+- The Docker examples in the README could not answer the prompt
+
 ## [1.1.1] - 2026-05-22
 
 ### Fixed
@@ -74,6 +131,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - imohash (fast file hashing via sampling)
 - tqdm (progress bars and concurrent processing)
 
+[2.0.0]: https://github.com/davidamacey/exif-sorter/releases/tag/v2.0.0
+[1.1.1]: https://github.com/davidamacey/exif-sorter/releases/tag/v1.1.1
 [1.1.0]: https://github.com/davidamacey/exif-sorter/releases/tag/v1.1.0
 [1.0.1]: https://github.com/davidamacey/exif-sorter/releases/tag/v1.0.1
 [1.0.0]: https://github.com/davidamacey/exif-sorter/releases/tag/v1.0.0

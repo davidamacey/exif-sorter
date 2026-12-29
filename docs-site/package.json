@@ -1,0 +1,61 @@
+{
+  "name": "exif-sorter-docs",
+  "version": "2.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "docusaurus start",
+    "build": "docusaurus build",
+    "serve": "docusaurus serve",
+    "clear": "docusaurus clear",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/faster": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@mdx-js/react": "^3.0.0",
+    "domutils": "file:./compat/domutils",
+    "prism-react-renderer": "^2.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@docusaurus/module-type-aliases": "3.10.2",
+    "@docusaurus/tsconfig": "3.10.2",
+    "@docusaurus/types": "3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "//overrides": "domutils: GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr (fixed after 4.0.2). parse5: GHSA-wp8c-jm64-5g84 (fixed in 8.1.1). Docusaurus 3.10.2 reaches older ones through cheerio and html-webpack-plugin. 4.0 stopped re-exporting the type guards those still call, so compat/domutils adds them back to the fixed release. Drop all of it once Docusaurus no longer needs it.",
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "dompurify": "^3.5.0",
+    "http-proxy-middleware": "^2.0.12",
+    "lodash-es": "^4.18.0",
+    "serialize-javascript": "^7.0.3",
+    "sockjs": {
+      "uuid": "^11.1.1"
+    },
+    "tinypool": "^2.1.2",
+    "websocket-driver": "^0.8.3",
+    "ws": "^8.23.0",
+    "domutils": "$domutils",
+    "parse5": "^8.1.1"
+  },
+  "browserslist": {
+    "production": [
+      ">0.5%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 3 chrome version",
+      "last 3 firefox version",
+      "last 5 safari version"
+    ]
+  }
+}
