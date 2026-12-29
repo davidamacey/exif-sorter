@@ -39,27 +39,32 @@ jobs:
       - run: .venv/bin/pre-commit run --all-files --hook-stage pre-push --show-diff-on-failure
 
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-        include:
-          - os: macos-latest
-            python-version: "3.14"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install exiftool (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libimage-exiftool-perl
-      - name: Install exiftool (macOS)
-        if: runner.os == 'macOS'
-        run: brew install exiftool
+      - run: sudo apt-get update && sudo apt-get install -y libimage-exiftool-perl
+      - run: pip install -e ".[dev]"
+      - run: pytest -n auto --cov
+
+  # Publishing does not wait for this job: GitHub often has no free macOS
+  # machine. The release steps run the tests on a Mac by hand instead.
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: brew install exiftool
       - run: pip install -e ".[dev]"
       - run: pytest -n auto --cov
 
