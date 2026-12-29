@@ -1,0 +1,291 @@
+.hero {
+  background: #10233f;
+  color: #e8eef7;
+}
+
+.heroInner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 4rem;
+  align-items: center;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 4.5rem 1.5rem;
+}
+
+.title {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.25rem, 4.6vw, 3.6rem);
+  font-weight: 750;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 34rem;
+  margin: 0 0 2rem;
+  color: #bccbe0;
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.primary,
+.secondary {
+  padding: 0.7rem 1.3rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 650;
+}
+
+.primary {
+  background: #ffb057;
+  color: #10233f;
+}
+
+.primary:hover {
+  background: #ffc27d;
+  color: #10233f;
+  text-decoration: none;
+}
+
+.secondary {
+  border-color: #4a6388;
+  color: #e8eef7;
+}
+
+.secondary:hover {
+  border-color: #bccbe0;
+  color: #fff;
+  text-decoration: none;
+}
+
+/* Loose photos above, dated folders below */
+.loose {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.looseItem:nth-child(odd) {
+  transform: rotate(-3deg);
+}
+
+.looseItem:nth-child(even) {
+  transform: translateY(0.5rem) rotate(2.5deg);
+}
+
+.photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 2px;
+}
+
+/* The date a film camera burned into the corner */
+.stamp {
+  position: absolute;
+  right: 5px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgb(20 10 5 / 72%);
+  color: #ffb057;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.fileName {
+  display: block;
+  overflow: hidden;
+  margin-top: 0.35rem;
+  color: #a9bbd4;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command {
+  margin: 2rem 0 1.25rem;
+  padding: 0.65rem 1rem;
+  border-radius: 6px;
+  background: #0a182c;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.85rem;
+}
+
+.folders {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.folder {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  align-items: center;
+  padding: 0.55rem 1rem;
+  border-radius: 6px;
+  background: #1b355a;
+}
+
+.folderName {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.folderPhotos {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.folderPhotos .photo {
+  width: 5.2rem;
+}
+
+.sea {
+  background: linear-gradient(#8fd0ef 0 48%, #1f7fa8 48% 74%, #ecd6a0 74%);
+}
+
+.dusk {
+  background: radial-gradient(circle at 60% 62%, #ffe08a 0 11%, transparent 12%),
+    linear-gradient(#54346e, #d8674f 62%, #2a1c33 63%);
+}
+
+.forest {
+  background: linear-gradient(155deg, transparent 52%, #1f4a2c 53%),
+    linear-gradient(205deg, transparent 46%, #356b3d 47%), #c3d9c4;
+}
+
+.snow {
+  background: radial-gradient(circle at 28% 118%, #fff 0 52%, transparent 53%),
+    radial-gradient(circle at 82% 125%, #e3edf6 0 54%, transparent 55%), #6d8fb3;
+}
+
+.section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 4rem 1.5rem;
+}
+
+.section h2 {
+  margin-bottom: 2rem;
+  font-size: 2rem;
+  letter-spacing: -0.015em;
+}
+
+.section h3 {
+  margin-bottom: 0.4rem;
+  font-size: 1.12rem;
+}
+
+.promises {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem 4rem;
+}
+
+.promises p {
+  max-width: 32rem;
+  margin: 0;
+  color: var(--ifm-color-emphasis-800);
+}
+
+.band {
+  background: var(--band-background);
+}
+
+.commandRow {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1rem 0;
+  border-top: 1px solid var(--ifm-color-emphasis-300);
+  color: var(--ifm-font-color-base);
+}
+
+.commandRow:hover {
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+}
+
+.commandRow:hover .commandName {
+  text-decoration: underline;
+}
+
+.commandName {
+  color: var(--ifm-color-primary);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.commandExample {
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.35rem 0.6rem;
+  white-space: nowrap;
+}
+
+.install {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3rem;
+}
+
+.install p {
+  margin-bottom: 0.8rem;
+}
+
+@media (max-width: 996px) {
+  .heroInner,
+  .install {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .heroInner {
+    padding: 3rem 1.25rem;
+  }
+
+  .section {
+    padding: 3rem 1.25rem;
+  }
+
+  .commandRow {
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: 0.5rem 1rem;
+  }
+
+  .commandExample {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .promises {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .loose {
+    gap: 0.5rem;
+  }
+
+  .stamp {
+    font-size: 0.55rem;
+  }
+}

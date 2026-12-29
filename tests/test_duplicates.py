@@ -113,9 +113,11 @@ class TestDuplicateFileRemover:
         """Test removing file in dry run mode."""
         file = temp_source_dir / "test.jpg"
         file.write_text("content")
+        keeper = temp_source_dir / "keeper.jpg"
+        keeper.write_text("content")
 
         remover = DuplicateFileRemover(dry_run=True)
-        remover.remove_file(str(file))
+        assert remover.remove_file(str(file), str(keeper))
 
         # File should still exist
         assert file.exists()
@@ -128,9 +130,11 @@ class TestDuplicateFileRemover:
         """Test actually removing file."""
         file = temp_source_dir / "test.jpg"
         file.write_text("content")
+        keeper = temp_source_dir / "keeper.jpg"
+        keeper.write_text("content")
 
-        remover = DuplicateFileRemover(dry_run=False)
-        remover.remove_file(str(file))
+        remover = DuplicateFileRemover(delete=True)
+        assert remover.remove_file(str(file), str(keeper))
 
         # File should be removed
         assert not file.exists()
@@ -141,7 +145,7 @@ class TestDuplicateFileRemover:
         """Test that duplicate removal keeps file with shortest name."""
         file1, file2 = sample_duplicate_files
 
-        remover = DuplicateFileRemover(dry_run=False)
+        remover = DuplicateFileRemover(delete=True)
         remover.find_duplicates(str(file1.parent))
         remover.remove_duplicates()
 
@@ -181,7 +185,7 @@ class TestDuplicateFileRemover:
         unique = temp_source_dir / "unique.jpg"
         unique.write_text("unique content")
 
-        remover = DuplicateFileRemover(dry_run=False)
+        remover = DuplicateFileRemover(delete=True)
         remover.find_duplicates(str(temp_source_dir))
         remover.remove_duplicates()
 
@@ -203,7 +207,7 @@ class TestDuplicateFileRemover:
         file2.write_text(content)
         file3.write_text(content)
 
-        remover = DuplicateFileRemover(dry_run=False)
+        remover = DuplicateFileRemover(delete=True)
         remover.find_duplicates(str(temp_source_dir))
         remover.remove_duplicates()
 
@@ -272,7 +276,7 @@ class TestRemoveDuplicatesInDirectory:
         file1.write_text("duplicate content")
         file2.write_text("duplicate content")
 
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=False, verbose=False
         )
 
@@ -299,7 +303,7 @@ class TestRemoveDuplicatesInDirectory:
         file2a.write_text("content 2")
         file2b.write_text("content 2")
 
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=False, verbose=False
         )
 
@@ -317,7 +321,7 @@ class TestRemoveDuplicatesInDirectory:
         file1.write_text("duplicate content")
         file2.write_text("duplicate content")
 
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=True, verbose=False
         )
 
@@ -332,7 +336,7 @@ class TestRemoveDuplicatesInDirectory:
         file1 = temp_source_dir / "file1.jpg"
         file1.write_text("content")
 
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=False, verbose=False
         )
 
@@ -345,7 +349,7 @@ class TestRemoveDuplicatesInDirectory:
         subdir1.mkdir()
         subdir2.mkdir()
 
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=False, verbose=False
         )
 
@@ -366,7 +370,7 @@ class TestRemoveDuplicatesInDirectory:
         file1.write_text("same content")
         file2.write_text("same content")
 
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=False, verbose=False
         )
 
@@ -375,10 +379,10 @@ class TestRemoveDuplicatesInDirectory:
         assert file1.exists()
         assert file2.exists()
 
-    def test_remove_duplicates_ignores_files_in_root(
+    def test_remove_duplicates_includes_files_in_root(
         self, temp_source_dir: Path
     ):
-        """Test that files in root directory are ignored."""
+        """Test that files directly in the directory are checked too."""
         # Files in root
         root_file1 = temp_source_dir / "root1.jpg"
         root_file2 = temp_source_dir / "root2.jpg"
@@ -391,14 +395,14 @@ class TestRemoveDuplicatesInDirectory:
         subdir_file = subdir / "photo.jpg"
         subdir_file.write_text("unique")
 
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=False, verbose=False
         )
 
-        # Root duplicates should not be processed
-        assert total == 0
+        assert total == 1
         assert root_file1.exists()
-        assert root_file2.exists()
+        assert not root_file2.exists()
+        assert subdir_file.exists()
 
     def test_remove_duplicates_verbose_output(
         self, temp_source_dir: Path, capsys
@@ -440,7 +444,7 @@ class TestRemoveDuplicatesInDirectory:
         c2.write_text("child content")
 
         # This will process top-level subdirectories (parent and any siblings)
-        total = remove_duplicates_in_directory(
+        total, _ = remove_duplicates_in_directory(
             str(temp_source_dir), dry_run=False, verbose=False
         )
 

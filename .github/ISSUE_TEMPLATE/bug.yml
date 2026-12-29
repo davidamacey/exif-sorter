@@ -1,0 +1,31 @@
+name: Bug report
+description: Something did not work as expected
+labels: [bug]
+body:
+  - type: checkboxes
+    attributes:
+      label: Was a file lost or overwritten?
+      options:
+        - label: Yes. I have stopped using the tool on these files.
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Command
+      placeholder: exif-sorter sort ~/import ~/Pictures --dry-run
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Log or error message
+      description: From 00_logs/ in your library. Remove private names and paths.
+      render: text
+  - type: input
+    attributes:
+      label: Version and system
+      placeholder: exif-sorter 2.0.0, pip or Docker, Ubuntu 24.04
+    validations:
+      required: true

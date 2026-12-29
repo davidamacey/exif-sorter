@@ -183,3 +183,15 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 .stenv/
+
+# Local working files
+.claude/work/
+.claude/tmp/
+.claude/worktrees/
+.vscode/
+
+# Docs site
+docs-site/**/node_modules/
+docs-site/build/
+docs-site/.docusaurus/
+.claude/settings.local.json

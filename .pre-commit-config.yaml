@@ -1,0 +1,113 @@
+# Pre-commit configuration. Install all hook types once, in the main checkout:
+#   .venv/bin/pre-commit install --hook-type pre-commit --hook-type pre-merge-commit --hook-type commit-msg --hook-type pre-push
+# Run on everything (the integration branch, CI):
+#   .venv/bin/pre-commit run --all-files
+#   .venv/bin/pre-commit run --all-files --hook-stage pre-push
+# Revs come from the claude-setup kit; run its standards_drift.py to see what is behind.
+repos:
+  # Meta hooks: a hook that passes on zero files, or an exclude left behind after its files moved,
+  # fails here instead of going unnoticed.
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(.*\.md|.*\.txt)$
+      - id: end-of-file-fixer
+        exclude: ^(.*\.md|.*\.txt)$
+      - id: check-yaml
+        args: [--unsafe]
+      - id: check-added-large-files
+        args: [--maxkb=10240]
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: detect-private-key
+
+  # Secrets. The hook scans the staged diff; the second entry scans every commit of the history at push.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        args: [--verbose, --no-banner]
+      - id: gitleaks
+        alias: gitleaks-history
+        name: Detect hardcoded secrets (whole history)
+        entry: gitleaks git --redact --no-banner --log-level warn
+        stages: [pre-push]
+        always_run: true
+
+  # Conventional commits, scope optional. The global exclude must never match .git/.
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, security]
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-toml
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix, --show-fixes]
+        types_or: [python, pyi]
+      - id: ruff-format
+        types_or: [python, pyi]
+
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: v1.10.0
+    hooks:
+      - id: python-check-blanket-noqa
+      - id: python-check-blanket-type-ignore
+      - id: python-use-type-annotations
+
+  - repo: local
+    hooks:
+      # A coded noqa says why: `# noqa: CODE  # <reason>`.
+      - id: noqa-needs-reason
+        name: noqa carries a reason
+        language: pygrep
+        entry: '# noqa: ?[A-Z][A-Z0-9, ]*$'
+        types: [python]
+      - id: check-test-assertions
+        name: A Python test has an assertion and no early return
+        entry: python3 -B scripts/guards/check_test_assertions.py
+        language: system
+        pass_filenames: false
+        files: \.py$|^scripts/guards/baselines/test_assertions\.txt$
+  - repo: local
+    hooks:
+      # mypy runs from the project interpreter so third-party types are real. The isolated mirror hook sees
+      # none of them and passes vacuously.
+      - id: mypy
+        name: mypy
+        entry: bash -c 'py=python3; [ -x .venv/bin/python ] && py=.venv/bin/python; exec "$py" -B -m mypy'
+        language: system
+        pass_filenames: false
+        files: \.pyi?$|^(pyproject\.toml|requirements.*\.txt)$
+        stages: [pre-push]
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.14.0
+    hooks:
+      - id: hadolint-docker
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+  - repo: local
+    hooks:
+      - id: check-actions-pinned
+        name: Every Actions `uses:` is pinned to a full commit SHA
+        entry: python3 -B scripts/guards/check_actions_pinned.py
+        language: system
+        pass_filenames: false
+        files: ^\.github/(workflows|actions)/.*\.ya?ml$|^scripts/guards/check_actions_pinned\.py$

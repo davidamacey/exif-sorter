@@ -1,0 +1,104 @@
+@import '@fontsource-variable/archivo';
+
+:root {
+  --ifm-font-family-base: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ifm-color-primary: #1f5fbf;
+  --ifm-color-primary-dark: #1c56ac;
+  --ifm-color-primary-darker: #1a51a2;
+  --ifm-color-primary-darkest: #164386;
+  --ifm-color-primary-light: #2268d2;
+  --ifm-color-primary-lighter: #266edb;
+  --ifm-color-primary-lightest: #4783e0;
+  --ifm-code-font-size: 90%;
+  --ifm-heading-font-weight: 700;
+  --ifm-navbar-shadow: none;
+  --ifm-footer-background-color: #10233f;
+  --band-background: #eef3f9;
+  --doc-sidebar-width: 270px !important;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #8ab6ff;
+  --ifm-color-primary-dark: #669fff;
+  --ifm-color-primary-darker: #5494ff;
+  --ifm-color-primary-darkest: #1e72ff;
+  --ifm-color-primary-light: #aecdff;
+  --ifm-color-primary-lighter: #c0d8ff;
+  --ifm-color-primary-lightest: #f5f9ff;
+  --ifm-background-color: #0e1624;
+  --ifm-background-surface-color: #121d2f;
+  --band-background: #131f33;
+}
+
+.navbar {
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+/* Docs pages: one steady measure for text, tables, and code */
+.markdown {
+  --ifm-h1-font-size: 2.4rem;
+  --ifm-h2-font-size: 1.55rem;
+  --ifm-h3-font-size: 1.15rem;
+  --ifm-h1-vertical-rhythm-bottom: 1;
+  --ifm-h2-vertical-rhythm-top: 1.8;
+  --ifm-h2-vertical-rhythm-bottom: 0.7;
+  --ifm-h3-vertical-rhythm-top: 1.4;
+  --ifm-h3-vertical-rhythm-bottom: 0.4;
+  max-width: 50rem;
+  line-height: 1.65;
+}
+
+.markdown h1,
+.markdown h2 {
+  letter-spacing: -0.015em;
+}
+
+.markdown table {
+  display: table;
+  width: 100%;
+  font-size: 0.94rem;
+}
+
+.markdown th,
+.markdown td {
+  border-width: 0 0 1px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown thead tr,
+.markdown tr:nth-child(2n) {
+  background: none;
+}
+
+.markdown td:first-child code {
+  white-space: nowrap;
+}
+
+.pagination-nav,
+.theme-doc-footer {
+  max-width: 50rem;
+}
+
+@media (max-width: 600px) {
+  .markdown table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.markdown p code,
+.markdown li code {
+  white-space: nowrap;
+}
+
+.footer--dark {
+  --ifm-footer-background-color: #10233f;
+}
+
+@media (max-width: 600px) {
+  .markdown p code,
+  .markdown li code {
+    white-space: normal;
+  }
+}

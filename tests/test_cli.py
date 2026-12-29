@@ -141,11 +141,14 @@ class TestCmdSort:
             day_begins=0,
             from_date=None,
             to_date=None,
+            timezone=None,
+            delete_duplicates=False,
+            exclude=[],
             yes=False,
         )
 
         # Mock the sorter
-        mock_sorter = MagicMock()
+        mock_sorter = MagicMock(failed_files=[])
         with patch(
             "exif_sorter.sorter.MediaFileSorter", return_value=mock_sorter
         ):
@@ -175,10 +178,13 @@ class TestCmdSort:
             day_begins=0,
             from_date=None,
             to_date=None,
+            timezone=None,
+            delete_duplicates=False,
+            exclude=[],
             yes=False,
         )
 
-        mock_sorter = MagicMock()
+        mock_sorter = MagicMock(failed_files=[])
         with patch(
             "exif_sorter.sorter.MediaFileSorter", return_value=mock_sorter
         ):
@@ -207,10 +213,13 @@ class TestCmdSort:
             day_begins=0,
             from_date=None,
             to_date=None,
+            timezone=None,
+            delete_duplicates=False,
+            exclude=[],
             yes=False,
         )
 
-        mock_sorter = MagicMock()
+        mock_sorter = MagicMock(failed_files=[])
         with (
             patch(
                 "exif_sorter.sorter.MediaFileSorter", return_value=mock_sorter
@@ -239,10 +248,13 @@ class TestCmdSort:
             day_begins=0,
             from_date=None,
             to_date=None,
+            timezone=None,
+            delete_duplicates=False,
+            exclude=[],
             yes=True,
         )
 
-        mock_sorter = MagicMock()
+        mock_sorter = MagicMock(failed_files=[])
         with patch(
             "exif_sorter.sorter.MediaFileSorter", return_value=mock_sorter
         ):
@@ -267,10 +279,13 @@ class TestCmdSort:
             day_begins=0,
             from_date=None,
             to_date=None,
+            timezone=None,
+            delete_duplicates=False,
+            exclude=[],
             yes=False,
         )
 
-        mock_sorter = MagicMock()
+        mock_sorter = MagicMock(failed_files=[])
         with patch(
             "exif_sorter.sorter.MediaFileSorter", return_value=mock_sorter
         ):
@@ -296,10 +311,13 @@ class TestCmdSort:
             day_begins=0,
             from_date=date(2023, 12, 1),
             to_date=date(2023, 12, 31),
+            timezone=None,
+            delete_duplicates=False,
+            exclude=[],
             yes=False,
         )
 
-        mock_sorter = MagicMock()
+        mock_sorter = MagicMock(failed_files=[])
         with patch(
             "exif_sorter.sorter.MediaFileSorter", return_value=mock_sorter
         ):
@@ -325,10 +343,13 @@ class TestCmdSort:
             day_begins=4,
             from_date=None,
             to_date=None,
+            timezone=None,
+            delete_duplicates=False,
+            exclude=[],
             yes=False,
         )
 
-        mock_sorter = MagicMock()
+        mock_sorter = MagicMock(failed_files=[])
         with patch(
             "exif_sorter.sorter.MediaFileSorter", return_value=mock_sorter
         ):
@@ -343,14 +364,18 @@ class TestCmdClean:
 
     def test_cmd_clean(self, temp_source_dir: Path):
         """Test clean command."""
-        args = argparse.Namespace(directory=str(temp_source_dir))
+        args = argparse.Namespace(
+            directory=str(temp_source_dir), dry_run=False, yes=True
+        )
 
         with patch(
             "exif_sorter.utils.dsstore.remove_ds_store_files"
         ) as mock_remove:
             cmd_clean(args)
 
-        mock_remove.assert_called_once_with(str(temp_source_dir), verbose=True)
+        mock_remove.assert_called_once_with(
+            str(temp_source_dir), verbose=True, dry_run=False
+        )
 
 
 class TestCmdDedup:
@@ -362,6 +387,10 @@ class TestCmdDedup:
 
         args = argparse.Namespace(
             directory=str(temp_source_dir),
+            across_folders=False,
+            quarantine=None,
+            delete=False,
+            exclude=[],
             dry_run=False,
             log_file=None,
             yes=False,
@@ -369,12 +398,18 @@ class TestCmdDedup:
 
         with patch(
             "exif_sorter.utils.duplicates.remove_duplicates_in_directory",
-            return_value=5,
+            return_value=(5, []),
         ) as mock_dedup:
             cmd_dedup(args)
 
         mock_dedup.assert_called_once_with(
-            str(temp_source_dir), dry_run=False, verbose=True
+            str(temp_source_dir),
+            dry_run=False,
+            verbose=True,
+            across_folders=False,
+            quarantine=None,
+            delete=False,
+            exclude=[],
         )
 
     def test_cmd_dedup_declined(self, temp_source_dir: Path, monkeypatch):
@@ -383,6 +418,10 @@ class TestCmdDedup:
 
         args = argparse.Namespace(
             directory=str(temp_source_dir),
+            across_folders=False,
+            quarantine=None,
+            delete=False,
+            exclude=[],
             dry_run=False,
             log_file=None,
             yes=False,
@@ -402,6 +441,10 @@ class TestCmdDedup:
         """Test dedup command with --yes flag."""
         args = argparse.Namespace(
             directory=str(temp_source_dir),
+            across_folders=False,
+            quarantine=None,
+            delete=False,
+            exclude=[],
             dry_run=False,
             log_file="dedup.log",
             yes=True,
@@ -409,7 +452,7 @@ class TestCmdDedup:
 
         with patch(
             "exif_sorter.utils.duplicates.remove_duplicates_in_directory",
-            return_value=3,
+            return_value=(3, []),
         ) as mock_dedup:
             cmd_dedup(args)
 
@@ -419,6 +462,10 @@ class TestCmdDedup:
         """Test dedup command in dry run mode."""
         args = argparse.Namespace(
             directory=str(temp_source_dir),
+            across_folders=False,
+            quarantine=None,
+            delete=False,
+            exclude=[],
             dry_run=True,
             log_file=None,
             yes=False,
@@ -426,12 +473,18 @@ class TestCmdDedup:
 
         with patch(
             "exif_sorter.utils.duplicates.remove_duplicates_in_directory",
-            return_value=2,
+            return_value=(2, []),
         ) as mock_dedup:
             cmd_dedup(args)
 
         mock_dedup.assert_called_once_with(
-            str(temp_source_dir), dry_run=True, verbose=True
+            str(temp_source_dir),
+            dry_run=True,
+            verbose=True,
+            across_folders=False,
+            quarantine=None,
+            delete=False,
+            exclude=[],
         )
 
 
@@ -479,7 +532,7 @@ class TestMainCLI:
             ),
             patch("exif_sorter.sorter.MediaFileSorter") as mock_sorter_class,
         ):
-            mock_sorter = MagicMock()
+            mock_sorter = MagicMock(failed_files=[])
             mock_sorter_class.return_value = mock_sorter
             main()
 
@@ -489,7 +542,9 @@ class TestMainCLI:
         """Test running clean command."""
         with (
             patch.object(
-                sys, "argv", ["exif-sorter", "clean", str(temp_source_dir)]
+                sys,
+                "argv",
+                ["exif-sorter", "clean", str(temp_source_dir), "-y"],
             ),
             patch(
                 "exif_sorter.utils.dsstore.remove_ds_store_files"
@@ -509,7 +564,7 @@ class TestMainCLI:
             ),
             patch(
                 "exif_sorter.utils.duplicates.remove_duplicates_in_directory",
-                return_value=0,
+                return_value=(0, []),
             ) as mock_dedup,
         ):
             main()
@@ -546,7 +601,7 @@ class TestMainCLI:
             ),
             patch("exif_sorter.sorter.MediaFileSorter") as mock_sorter_class,
         ):
-            mock_sorter = MagicMock()
+            mock_sorter = MagicMock(failed_files=[])
             mock_sorter_class.return_value = mock_sorter
             main()
 
