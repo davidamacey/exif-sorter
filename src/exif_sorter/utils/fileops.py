@@ -50,6 +50,9 @@ APP_LIBRARIES: tuple[str, ...] = (
     ".app",
 )
 
+# Marks a duplicate for the moment before it is deleted
+ASIDE_ENDING = ".exif-sorter-removing"
+
 # Folders this package creates inside a library
 DUPLICATES_FOLDER = "00_duplicates"
 LOG_FOLDER = "00_logs"
@@ -79,6 +82,20 @@ def is_skipped_folder(name: str) -> bool:
         or name in (DUPLICATES_FOLDER, LOG_FOLDER)
         or name.lower().endswith(APP_LIBRARIES)
     )
+
+
+def check_not_app_library(folder: str) -> None:
+    """Refuse to change a library that belongs to another program.
+
+    Raises:
+        ValueError: If the folder is such a library or is inside one.
+    """
+    for part in path.realpath(folder).split(os.sep):
+        if part.lower().endswith(APP_LIBRARIES):
+            raise ValueError(
+                f"'{part}' belongs to another program, which would lose its "
+                "photos. Use sort --copy to take copies out of it."
+            )
 
 
 def check_persistent(folder: str) -> None:
@@ -166,6 +183,12 @@ def iter_files(
         )
         for name in sorted(files):
             file = path.join(root, name)
+            if name.endswith(ASIDE_ENDING):
+                logging.warning(
+                    f"Left by an interrupted run: {file}. "
+                    f"Remove the ending {ASIDE_ENDING} to get it back."
+                )
+                continue
             if (
                 not name.startswith(".")
                 and not name.lower().endswith(APP_LIBRARIES)
@@ -213,24 +236,34 @@ def remove_duplicate(file: str, keeper: str) -> bool:
     with _removal_lock:
         if same_file(file, keeper):
             return False
-        aside = f"{file}.exif-sorter-removing"
+        aside = file + ASIDE_ENDING
         transfer_file(file, aside)
         try:
             identical = files_identical(aside, keeper)
+            if identical:
+                os.remove(aside)
         except FileNotFoundError:
             identical = False
         except BaseException:
-            transfer_file(aside, file)
+            _put_back(aside, file)
             raise
         if not identical:
-            transfer_file(aside, file)
-            return False
+            _put_back(aside, file)
+        return identical
+
+
+def _put_back(aside: str, file: str) -> None:
+    """Give a file its name back, or a numbered one if that is taken."""
+    stem, ext = path.splitext(file)
+    for candidate in (file, *(f"{stem}_{n}{ext}" for n in range(1, 1000))):
         try:
-            os.remove(aside)
-        except OSError:
-            transfer_file(aside, file)
-            raise
-        return True
+            transfer_file(aside, candidate)
+        except FileExistsError:
+            continue
+        if candidate != file:
+            logging.warning(f"{file} is now named {candidate}")
+        return
+    raise FileExistsError(f"Could not rename {aside} back to {file}")
 
 
 def _sync_folder(folder: str) -> None:
@@ -344,10 +377,15 @@ def place_file(
         counter += 1
 
         if path.lexists(dest):
-            if same_file(src, dest):
-                return Placement(Outcome.ALREADY_THERE, dest)
-            if path.isfile(dest) and files_identical(src, dest):
-                return Placement(Outcome.DUPLICATE, dest)
+            try:
+                if same_file(src, dest):
+                    return Placement(Outcome.ALREADY_THERE, dest)
+                if path.isfile(dest) and files_identical(src, dest):
+                    return Placement(Outcome.DUPLICATE, dest)
+            except FileNotFoundError:
+                if not path.exists(src):
+                    raise
+                counter -= 1  # dest has just moved on: its name is free
             continue
         if dry_run:
             return Placement(Outcome.PLACED, dest)

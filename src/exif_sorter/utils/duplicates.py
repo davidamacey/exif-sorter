@@ -10,7 +10,7 @@ import logging
 from collections import defaultdict
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from os import path, sep
+from os import listdir, path, sep
 
 from imohash import hashfile
 from tqdm import tqdm
@@ -19,6 +19,7 @@ from .exif import SIDECAR_EXTENSIONS
 from .fileops import (
     DUPLICATES_FOLDER,
     Outcome,
+    check_not_app_library,
     check_persistent,
     files_identical,
     iter_files,
@@ -27,6 +28,34 @@ from .fileops import (
     remove_duplicate,
     same_file,
 )
+
+
+def is_sidecar(file: str) -> bool:
+    """Tell whether a file holds the edit or thumbnail of another file."""
+    return path.splitext(file)[1].lower() in SIDECAR_EXTENSIONS
+
+
+def find_sidecars(file: str) -> list[str]:
+    """Find the sidecars of a photo or video."""
+    if is_sidecar(file):
+        return []
+    bases = (path.splitext(file)[0], file)
+    endings = [e for x in SIDECAR_EXTENSIONS for e in (x, x.upper())]
+    return [b + e for b in bases for e in endings if path.isfile(b + e)]
+
+
+def would_orphan(file: str, keeper: str) -> bool:
+    """Tell whether a file has an edit that keeper does not have."""
+    folder = path.dirname(keeper)
+    for sidecar in find_sidecars(file):
+        twin = path.join(folder, path.basename(sidecar))
+        if not (
+            path.basename(file) == path.basename(keeper)
+            and path.isfile(twin)
+            and files_identical(sidecar, twin)
+        ):
+            return True
+    return False
 
 
 class DuplicateFileRemover:
@@ -59,6 +88,7 @@ class DuplicateFileRemover:
         self.root = root
         self.failed_files = []
         self._removed: int | None = None
+        self._gone: set[str] = set()
 
     def hash_file(self, file_path: str) -> str:
         """Calculate the imohash of a file (fast, samples file content)."""
@@ -103,7 +133,7 @@ class DuplicateFileRemover:
         if not (self.dry_run or self.quarantine or self.delete):
             raise ValueError("Give a quarantine folder, or delete=True")
         try:
-            if self._would_orphan(filepath, keeper):
+            if would_orphan(filepath, keeper):
                 logging.info(f"Kept, it has its own edit file: {filepath}")
                 return False
             if self.delete and not self.dry_run:
@@ -138,24 +168,16 @@ class DuplicateFileRemover:
         journal("MOVED", filepath, placed.dest)
         return True
 
-    @staticmethod
-    def _sidecars(file: str) -> list[str]:
-        """Find the edit files that belong to a photo or video."""
-        if path.splitext(file)[1].lower() in SIDECAR_EXTENSIONS:
-            return []
-        bases = (path.splitext(file)[0], file)
-        endings = [e for x in SIDECAR_EXTENSIONS for e in (x, x.upper())]
-        return [b + e for b in bases for e in endings if path.isfile(b + e)]
-
-    def _would_orphan(self, file: str, keeper: str) -> bool:
-        """Tell whether a file has an edit that keeper does not have."""
-        folder = path.dirname(keeper)
-        for sidecar in self._sidecars(file):
-            twin = path.join(folder, path.basename(sidecar))
-            if not (
-                path.basename(file) == path.basename(keeper)
-                and path.isfile(twin)
-                and files_identical(sidecar, twin)
+    def _has_owner(self, sidecar: str) -> bool:
+        """Tell whether the photo of a sidecar is (still) beside it."""
+        folder, name = path.split(sidecar)
+        stem = path.splitext(name)[0].lower()
+        for other in listdir(folder or "."):
+            base, ext = path.splitext(other.lower())
+            if (
+                ext not in SIDECAR_EXTENSIONS
+                and stem in (base, other.lower())
+                and path.join(folder, other) not in self._gone
             ):
                 return True
         return False
@@ -167,13 +189,20 @@ class DuplicateFileRemover:
         its photo afterwards.
         """
         self._removed = 0
-        for paths in self.file_hashes.values():
+        # Sidecars last: one goes only after its photo has gone
+        groups = sorted(
+            self.file_hashes.values(), key=lambda p: is_sidecar(p[0])
+        )
+        for paths in groups:
             keepers: list[str] = []
             for file in sorted(
-                paths, key=lambda p: (not self._sidecars(p), len(p), p)
+                paths, key=lambda p: (not find_sidecars(p), len(p), p)
             ):
-                if any(self.remove_file(file, k) for k in keepers):
+                if not (is_sidecar(file) and self._has_owner(file)) and any(
+                    self.remove_file(file, k) for k in keepers
+                ):
                     self._removed += 1
+                    self._gone.add(file)
                 else:
                     keepers.append(file)
 
@@ -217,6 +246,8 @@ def remove_duplicates_in_directory(
     """
     if not path.isdir(directory):
         raise NotADirectoryError(f"Not a directory: {directory}")
+    if not dry_run:
+        check_not_app_library(directory)
     if quarantine:
         root, target = path.realpath(directory), path.realpath(quarantine)
         if path.commonpath([root, target]) == root:

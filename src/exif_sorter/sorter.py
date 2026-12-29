@@ -13,6 +13,7 @@ from os import W_OK, access, makedirs, path, rmdir, walk
 from tqdm.contrib.concurrent import thread_map
 
 from .utils.dsstore import remove_ds_store_files
+from .utils.duplicates import would_orphan
 from .utils.exif import (
     MediaDate,
     get_media_date,
@@ -22,6 +23,7 @@ from .utils.exif import (
 from .utils.fileops import (
     Outcome,
     Placement,
+    check_not_app_library,
     check_persistent,
     is_skipped_folder,
     iter_files,
@@ -113,6 +115,7 @@ class MediaFileSorter:
 
         # Where each file went, for the sidecars that follow it
         self._destinations: dict[str, str] = {}
+        self._left_as_duplicate: set[str] = set()
 
         # One lock per destination folder: files for different days can be
         # copied at the same time, files for the same day cannot collide.
@@ -192,6 +195,12 @@ class MediaFileSorter:
                 self.skipped_by_date_range += 1
             return
 
+        if media_date and media_date.owner in self._left_as_duplicate:
+            logging.info(f"SKIPPED, stays with its photo: {file}")
+            with self._counter_lock:
+                self.duplicates += 1
+            return
+
         ext = path.splitext(file)[1]
         if folder_name is None:
             logging.info(f"NO DATE: {file}")
@@ -238,7 +247,14 @@ class MediaFileSorter:
             if placed.outcome is Outcome.PLACED:
                 action = "MOVED" if self.move_files else "COPIED"
             elif placed.outcome is Outcome.DUPLICATE:
-                delete = self.move_files and self.delete_duplicates
+                # A photo whose edit is not in the library yet is kept
+                delete = (
+                    self.move_files
+                    and self.delete_duplicates
+                    and not would_orphan(file, placed.dest)
+                )
+                if not delete:
+                    self._left_as_duplicate.add(file)
                 action = "REMOVED" if delete else "SKIPPED"
                 if (
                     delete
@@ -255,7 +271,8 @@ class MediaFileSorter:
                 with self._counter_lock:
                     self.already_in_place += 1
                 return
-            self._destinations[file] = placed.dest
+            if file not in self._left_as_duplicate:
+                self._destinations[file] = placed.dest
             journal(
                 f"DRY RUN {action}" if self.dry_run else action,
                 file,
@@ -323,6 +340,9 @@ class MediaFileSorter:
         validate_date_format(self.date_format)
         if not self.dry_run:
             check_persistent(self.dest_dir)
+            check_not_app_library(self.dest_dir)
+            if self.move_files:
+                check_not_app_library(self.source_dir)
         self.create_destination_folders()
 
         # Copy mode promises to leave the source as it was

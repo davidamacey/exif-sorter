@@ -31,6 +31,6 @@ Only files with the same content, byte for byte. A resized, edited, or re-saved 
 These are never treated as duplicates:
 
 - Empty files. They are damaged, and their names may help you recover them.
-- Edit files (`.AAE`, `.XMP`, `.THM`) with different names. Two photos with the same edit each need their own.
+- Edit files (`.AAE`, `.XMP`, `.THM`) whose photo is still beside them. Each photo needs its own.
 - A photo with an edit file that the other copy does not have.
 - Links to the same file.

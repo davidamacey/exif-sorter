@@ -124,6 +124,18 @@ class TestUndo:
         assert undo(changes) == (2, [])
         assert tree(tmp_path) == {"1/a": b"one", "2/a": b"two"}
 
+    def test_dry_run_follows_a_chain_of_moves(self, tmp_path: Path, capsys):
+        """2/a went to 3/a, then 1/a went to 2/a."""
+        x, y = write(tmp_path / "2/a", "one"), write(tmp_path / "3/a", "two")
+        first, second = tmp_path / "1/a", tmp_path / "2/a"
+        changes = [
+            Change("MOVED", str(first), str(x), fingerprint(str(x))),
+            Change("MOVED", str(second), str(y), fingerprint(str(y))),
+        ]
+        for order in (changes, changes[::-1]):
+            assert undo(order, dry_run=True) == (2, [])
+        assert tree(tmp_path) == {"2/a": b"one", "3/a": b"two"}
+
     def test_refuses_an_unmounted_folder(self, tmp_path: Path, monkeypatch):
         dest = write(tmp_path / "lib/a.jpg", "photo")
 
@@ -278,6 +290,36 @@ class TestSidecars:
         assert result["IMG_1_1.jpg.xmp"] == b"second xmp"
         assert len(result) == 5
 
+    def test_dedup_leaves_the_edit_of_a_different_photo(self, tmp_path: Path):
+        """Two cameras used the same name and got the same edit."""
+        library = tmp_path / "lib"
+        for folder in "ab":
+            write(library / folder / "IMG_1.jpg", f"photo {folder}")
+            write(library / folder / "IMG_1.AAE", "same edit")
+        before = tree(library)
+        remove_duplicates_in_directory(
+            str(library), delete=True, across_folders=True
+        )
+        assert tree(library) == before
+
+    @pytest.mark.parametrize("delete", [False, True])
+    def test_new_edit_of_a_sorted_photo_stays_with_its_photo(
+        self, tmp_path: Path, delete: bool
+    ):
+        library, day = tmp_path / "lib", "2023:05:01 10:00:00"
+        source = tmp_path / "in"
+        photo = make_jpeg(library / "2023-05-01/IMG_1.jpg", day, "one")
+        write(library / "2023-05-01/IMG_1.AAE", "first edit")
+        make_jpeg(library / "2023-05-01/IMG_1_1.jpg", day, "other")
+        write(source / "IMG_1.jpg", photo.read_bytes())
+        write(source / "IMG_1.AAE", "new edit")
+        before = tree(tmp_path)
+        sorter = MediaFileSorter(str(source), str(library))
+        sorter.delete_duplicates = delete
+        sorter.sort()
+        assert tree(tmp_path) == before
+        assert sorter.failed_files == []
+
 
 @pytest.mark.parametrize(
     "folder,expected",
@@ -309,3 +351,56 @@ def test_unusual_dates_and_names(tmp_path: Path):
     assert dates[files[1]].dt == datetime(2023, 5, 1, 10)
     assert dates[files[1]].reliable
     LibraryAuditor(str(tmp_path), day_begins=4).audit()
+
+
+def test_name_taken_while_a_file_was_set_aside(tmp_path: Path, monkeypatch):
+    a, b = write(tmp_path / "a.jpg", "photo"), write(tmp_path / "b", "photo")
+
+    def others_act(x: str, y: str) -> bool:
+        a.write_text("new arrival")
+        b.unlink()
+        raise FileNotFoundError(y)
+
+    monkeypatch.setattr(fileops, "files_identical", others_act)
+    assert remove_duplicate(str(a), str(b)) is False
+    assert tree(tmp_path) == {"a.jpg": b"new arrival", "a_1.jpg": b"photo"}
+
+
+def test_leftover_of_a_killed_run_is_reported(tmp_path: Path, caplog):
+    left = write(tmp_path / f"a.jpg{fileops.ASIDE_ENDING}", "photo")
+    assert list(fileops.iter_files(str(tmp_path))) == []
+    assert str(left) in caplog.text
+    assert left.exists()
+
+
+def test_app_library_as_source_can_only_be_copied(tmp_path: Path):
+    source = tmp_path / "Photos.photoslibrary"
+    write(source / "originals/IMG_20230501.jpg", "photo")
+    before = tree(source)
+    for change in (
+        MediaFileSorter(str(source), str(tmp_path / "out")).sort,
+        lambda: remove_duplicates_in_directory(str(source)),
+        lambda: LibraryAuditor(str(source)).fix([]),
+    ):
+        with pytest.raises(ValueError, match="another program"):
+            change()
+    sorter = MediaFileSorter(str(source), str(tmp_path / "out"))
+    sorter.move_files = False
+    sorter.sort()
+    assert tree(source) == before
+    assert set(tree(tmp_path / "out")) == {"2023-05-01/IMG_20230501.jpg"}
+
+
+def test_destination_that_moves_on_is_not_a_failure(
+    tmp_path: Path, monkeypatch
+):
+    source = write(tmp_path / "in/a.jpg", "photo")
+    dest = write(tmp_path / "out/a.jpg", "other")
+
+    def moves_on(x: str, y: str) -> bool:
+        dest.unlink()
+        raise FileNotFoundError(y)
+
+    monkeypatch.setattr(fileops, "files_identical", moves_on)
+    place_file(str(source), str(tmp_path / "out"))
+    assert tree(tmp_path) == {"out/a.jpg": b"photo"}

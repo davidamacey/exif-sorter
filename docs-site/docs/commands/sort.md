@@ -40,7 +40,7 @@ exif-sorter sort SOURCE DEST [options]
 
 Photo libraries of other programs, such as `Photos Library.photoslibrary`, are skipped and listed. Documents and other files that are not media are sorted too. Leave them out with `--exclude`.
 
-A source file with an exact copy already in its folder stays in the source and is counted in the summary.
+A source file with an exact copy already in its folder stays in the source, with its edit file, and is counted in the summary. `--delete-duplicates` also keeps a photo whose edit is not in the library yet.
 
 You can sort a library into itself to change its folder format:
 

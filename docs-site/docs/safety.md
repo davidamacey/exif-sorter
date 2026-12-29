@@ -16,7 +16,7 @@ title: How your files are protected
 
 **Links and system folders are left alone.** This covers symbolic links, hidden folders, and NAS folders such as `@eaDir` and `#recycle`.
 
-**App libraries stay whole.** Apple Photos, Aperture, and Lightroom libraries are skipped, because taking photos out of them breaks them.
+**App libraries stay whole.** Apple Photos, Aperture, and Lightroom libraries are skipped, because taking photos out of them breaks them. To get photos out of one, name it as the source of `sort --copy`.
 
 **Undo checks what it moves.** The log holds a fingerprint of each file. Undo leaves a file alone if it was edited or replaced since.
 

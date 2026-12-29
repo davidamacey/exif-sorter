@@ -12,7 +12,13 @@ from enum import Enum
 from os import path
 
 from .utils.exif import MediaDate, read_media_dates, sidecar_name
-from .utils.fileops import Outcome, iter_files, journal, place_file
+from .utils.fileops import (
+    Outcome,
+    check_not_app_library,
+    iter_files,
+    journal,
+    place_file,
+)
 from .utils.folders import folder_for, validate_date_format
 
 
@@ -109,6 +115,7 @@ class LibraryAuditor:
 
         If an identical file is already there, both are kept.
         """
+        check_not_app_library(self.library)
         outcomes: Counter[Outcome] = Counter()
         destinations: dict[str, str] = {}
         # Sidecars last: they take the name that their photo ended up with

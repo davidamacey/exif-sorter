@@ -44,23 +44,40 @@ def read_journal(log_file: str) -> list[Change]:
     return changes
 
 
-def _restore(change: Change, dry_run: bool) -> None:
+def _restore(change: Change, simulated: dict[str, str | None] | None) -> None:
     """Put one file back.
+
+    Args:
+        change: The change to reverse
+        simulated: In a dry run, the real file behind each path that would be
+            different by now (None: nothing would be there)
 
     Raises:
         OSError: If that is not possible without risk.
     """
-    if path.lexists(change.src):
+
+    def real(file: str) -> str | None:
+        if simulated is not None and file in simulated:
+            return simulated[file]
+        return file if path.lexists(file) else None
+
+    current = real(change.dest)
+    if real(change.src):
         raise FileExistsError("another file is there now")
-    if not path.isfile(change.dest):
+    if current is None or not path.isfile(current):
         raise FileNotFoundError(f"{change.dest} is gone")
-    if change.fingerprint and fingerprint(change.dest) != change.fingerprint:
+    if change.fingerprint and fingerprint(current) != change.fingerprint:
         raise OSError(f"{change.dest} is a different or edited file now")
-    if dry_run:
+
+    moved = change.action == "MOVED"
+    if simulated is not None:
         print(f"Would restore: {change.src} (from {change.dest})")
+        simulated[change.src] = current
+        if moved:
+            simulated[change.dest] = None
         return
     os.makedirs(path.dirname(change.src), exist_ok=True)
-    transfer_file(change.dest, change.src, move=change.action == "MOVED")
+    transfer_file(change.dest, change.src, move=moved)
     with suppress(OSError):
         os.rmdir(path.dirname(change.dest))  # Only if empty
 
@@ -81,19 +98,20 @@ def undo(
         for folder in {path.dirname(change.src) for change in changes}:
             check_persistent(folder)
 
+    simulated: dict[str, str | None] | None = {} if dry_run else None
     restored = 0
     pending = list(reversed(changes))
     while True:
         blocked: list[tuple[Change, OSError]] = []
         for change in pending:
             try:
-                _restore(change, dry_run)
+                _restore(change, simulated)
                 restored += 1
             except OSError as e:
                 blocked.append((change, e))
         # Files that swapped places wait for each other: try again as long as
         # that helps
-        if not blocked or len(blocked) == len(pending) or dry_run:
+        if not blocked or len(blocked) == len(pending):
             break
         pending = [change for change, _ in blocked]
 
