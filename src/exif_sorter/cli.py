@@ -244,7 +244,7 @@ def cmd_audit(args: argparse.Namespace) -> None:
 
 def cmd_clean(args: argparse.Namespace) -> None:
     """Remove .DS_Store files."""
-    from .utils.dsstore import remove_ds_store_files
+    from .utils.dsstore import find_ds_store_files, remove_ds_store_files
 
     if not args.dry_run and not confirm_action(
         f"This will delete all .DS_Store files in '{args.directory}'. "
@@ -254,6 +254,9 @@ def cmd_clean(args: argparse.Namespace) -> None:
         print("Aborted. Nothing was changed.")
         sys.exit(1)
     remove_ds_store_files(args.directory, verbose=True, dry_run=args.dry_run)
+    if not args.dry_run and (left := find_ds_store_files(args.directory)):
+        print(f"{len(left)} files could not be removed.", file=sys.stderr)
+        sys.exit(1)
 
 
 def cmd_dedup(args: argparse.Namespace) -> None:
