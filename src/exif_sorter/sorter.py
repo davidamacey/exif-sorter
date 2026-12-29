@@ -3,17 +3,40 @@
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import threading
-from datetime import date, datetime, timedelta
-from os import W_OK, access, makedirs, path, remove, rmdir, walk
-from shutil import copy2, move
+from collections import defaultdict
+from datetime import date, datetime, tzinfo
+from os import W_OK, access, makedirs, path, rmdir, walk
 
-from imohash import hashfile
 from tqdm.contrib.concurrent import thread_map
 
 from .utils.dsstore import remove_ds_store_files
-from .utils.exif import get_media_date
+from .utils.exif import (
+    MediaDate,
+    get_media_date,
+    read_media_dates,
+    sidecar_name,
+)
+from .utils.fileops import (
+    Outcome,
+    Placement,
+    check_persistent,
+    is_skipped_folder,
+    iter_files,
+    journal,
+    place_file,
+    remove_duplicate,
+    same_file,
+)
+from .utils.folders import (
+    ERROR_FOLDER,
+    NO_DATE_FOLDER,
+    apply_day_begins,
+    folder_for,
+    validate_date_format,
+)
 
 
 def check_exiftool() -> str:
@@ -43,12 +66,18 @@ class MediaFileSorter:
     total_files_processed: int
     files_by_type: dict[str, int]
     skipped_by_date_range: int
+    already_in_place: int
+    duplicates: int
+    failed_files: list[str]
+    exclude: list[str]
+    delete_duplicates: bool
     move_files: bool
     dry_run: bool
     date_format: str
     day_begins: int
     from_date: date | None
     to_date: date | None
+    timezone: tzinfo | None
     no_date_folder: str | None
     error_folder: str | None
 
@@ -78,9 +107,18 @@ class MediaFileSorter:
         self.total_files_processed = 0
         self.files_by_type = {}
         self.skipped_by_date_range = 0
+        self.already_in_place = 0
+        self.duplicates = 0
+        self.failed_files = []
 
-        # Thread safety for concurrent file operations
-        self._file_lock = threading.Lock()
+        # Where each file went, for the sidecars that follow it
+        self._destinations: dict[str, str] = {}
+
+        # One lock per destination folder: files for different days can be
+        # copied at the same time, files for the same day cannot collide.
+        self._folder_locks: defaultdict[str, threading.Lock] = defaultdict(
+            threading.Lock
+        )
         self._counter_lock = threading.Lock()
 
         # Options
@@ -90,14 +128,19 @@ class MediaFileSorter:
         self.day_begins = 0  # Hour when "day" starts (0-23), e.g., 4 = 4am
         self.from_date = None  # Only process files from this date
         self.to_date = None  # Only process files up to this date
+        self.timezone = None  # Convert UTC video times to this zone
+
+        # Remove a source file if an identical copy is already sorted
+        self.delete_duplicates = False
+        self.exclude = []  # Glob patterns of files and folders to skip
 
         self.no_date_folder = None
         self.error_folder = None
 
     def create_destination_folders(self) -> None:
         """Create destination and special folders for edge cases."""
-        self.no_date_folder = path.join(self.dest_dir, "00_no_date_found")
-        self.error_folder = path.join(self.dest_dir, "00_media_error")
+        self.no_date_folder = path.join(self.dest_dir, NO_DATE_FOLDER)
+        self.error_folder = path.join(self.dest_dir, ERROR_FOLDER)
 
         # Don't create folders in dry-run mode
         if not self.dry_run:
@@ -110,9 +153,7 @@ class MediaFileSorter:
 
         If day_begins=4, a photo taken at 2am belongs to the previous day.
         """
-        if self.day_begins > 0 and dt.hour < self.day_begins:
-            return dt - timedelta(days=1)
-        return dt
+        return apply_day_begins(dt, self.day_begins)
 
     def _is_in_date_range(self, dt: datetime) -> bool:
         """Check if datetime is within the configured date range."""
@@ -122,123 +163,110 @@ class MediaFileSorter:
 
     def _get_folder_name(self, dt: datetime) -> str:
         """Generate folder name from datetime using configured format."""
-        adjusted_dt = self._apply_day_begins(dt)
-        return adjusted_dt.strftime(self.date_format)
+        return folder_for(dt, self.date_format, self.day_begins)
 
-    def process_file(self, file: str) -> None:
-        """Process a single media file - extract date and move/copy."""
+    def process_file(
+        self, file: str, media_date: MediaDate | None = None
+    ) -> None:
+        """Process a single media file - extract date and move/copy.
+
+        Args:
+            file: Path to the file
+            media_date: Date if already known, else it is read from the file
+        """
         try:
-            dt = get_media_date(file)
-
-            if dt:
-                # Check date range filter
-                if not self._is_in_date_range(dt):
-                    with self._counter_lock:
-                        self.skipped_by_date_range += 1
-                    return
-
-                folder_name = self._get_folder_name(dt)
-                self._handle_dated_file(file, folder_name)
+            if media_date is None:
+                dt = get_media_date(file, timezone=self.timezone)
             else:
-                self._handle_no_date_file(file)
+                dt = media_date.dt
+            folder_name = self._get_folder_name(dt) if dt else None
         except Exception as e:
-            self._handle_error_file(file, e)
+            logging.error(f"Error processing {file}: {e!s}")
+            folder_name = ERROR_FOLDER
+            dt = None
 
-    def _handle_dated_file(self, file: str, folder_name: str) -> None:
-        """Handle a file with a valid date."""
-        dest_folder = path.join(self.dest_dir, folder_name)
-        if not self.dry_run:
-            makedirs(dest_folder, exist_ok=True)
-
-        current_folder = path.dirname(file)
-        base_name, ext = path.splitext(path.basename(file))
-
-        # Skip if already in correct folder
-        if current_folder == dest_folder:
+        # Same day as the folder: with day_begins=4, 2am on the 1st is not
+        # part of a range that starts on the 1st.
+        if dt and not self._is_in_date_range(self._apply_day_begins(dt)):
+            with self._counter_lock:
+                self.skipped_by_date_range += 1
             return
 
-        # Compute hash once before locking
-        new_file_hash: str = hashfile(file, hexdigest=True)
+        ext = path.splitext(file)[1]
+        if folder_name is None:
+            logging.info(f"NO DATE: {file}")
+            folder_name, ext = NO_DATE_FOLDER, "no_date"
+        elif folder_name == ERROR_FOLDER:
+            ext = "error"
 
-        # Lock for thread-safe file existence check and move/copy
-        with self._file_lock:
-            dest_file = path.join(dest_folder, path.basename(file))
-            counter = 1
+        try:
+            self._place(
+                file,
+                path.join(self.dest_dir, folder_name),
+                ext,
+                self._sidecar_name(file, media_date),
+            )
+        except (OSError, OverflowError) as e:
+            # A full disk or a missing permission is not the file's fault:
+            # leave it where it is.
+            logging.error(f"Left in place, {file}: {e!s}")
+            with self._counter_lock:
+                self.failed_files.append(file)
 
-            while path.exists(dest_file):
-                existing_hash: str = hashfile(dest_file, hexdigest=True)
+    def _sidecar_name(self, file: str, media_date: MediaDate | None) -> str:
+        """Name a sidecar after its photo, which may have been renamed."""
+        if media_date is None or not media_date.owner:
+            return path.basename(file)
+        owner = media_date.owner
+        if owner not in self._destinations:
+            raise OSError(f"{owner} stayed, so its sidecar stays too")
+        return sidecar_name(file, owner, self._destinations[owner])
 
-                if new_file_hash != existing_hash:
-                    dest_file = path.join(
-                        dest_folder, f"{base_name}_{counter}{ext}"
-                    )
-                    counter += 1
-                else:
-                    # File already exists with same content
-                    logging.info(f"Duplicate exists: {folder_name} {file}")
-                    if self.move_files:
-                        remove(file)
-                    return
+    def _place(self, file: str, folder: str, kind: str, name: str) -> None:
+        """Move or copy a file into a folder and record what happened."""
+        with self._counter_lock:
+            lock = self._folder_locks[folder]
+        # Log inside the lock: undo needs the order in which things happened
+        with lock:
+            placed: Placement = place_file(
+                file,
+                folder,
+                move=self.move_files,
+                dry_run=self.dry_run,
+                name=name,
+            )
+            if placed.outcome is Outcome.PLACED:
+                action = "MOVED" if self.move_files else "COPIED"
+            elif placed.outcome is Outcome.DUPLICATE:
+                delete = self.move_files and self.delete_duplicates
+                action = "REMOVED" if delete else "SKIPPED"
+                if (
+                    delete
+                    and not self.dry_run
+                    and not remove_duplicate(file, placed.dest)
+                ):
+                    # The other copy has just moved on: this one is needed
+                    placed = place_file(file, folder, name=name)
+                    if placed.outcome is not Outcome.PLACED:
+                        raise OSError(f"{placed.dest} keeps changing")
+                    action = "MOVED"
+            else:
+                self._destinations[file] = placed.dest
+                with self._counter_lock:
+                    self.already_in_place += 1
+                return
+            self._destinations[file] = placed.dest
+            journal(
+                f"DRY RUN {action}" if self.dry_run else action,
+                file,
+                placed.dest,
+            )
 
-            if not self.dry_run:
-                if self.move_files:
-                    move(file, dest_file)
-                else:
-                    copy2(file, dest_file)
-
-        self._track_file(ext)
-
-    def _handle_no_date_file(self, file: str) -> None:
-        """Handle a file with no extractable date."""
-        assert self.no_date_folder is not None
-        base_name, ext = path.splitext(path.basename(file))
-
-        # Lock for thread-safe file existence check and move/copy
-        with self._file_lock:
-            dest_file = path.join(self.no_date_folder, path.basename(file))
-
-            # Handle duplicate filenames in no_date folder
-            counter = 1
-            while path.exists(dest_file):
-                dest_file = path.join(
-                    self.no_date_folder, f"{base_name}_{counter}{ext}"
-                )
-                counter += 1
-
-            if not self.dry_run:
-                if self.move_files:
-                    move(file, dest_file)
-                else:
-                    copy2(file, dest_file)
-
-        self._track_file("no_date")
-        logging.info(f"NO DATE: {file}")
-
-    def _handle_error_file(self, file: str, error: Exception) -> None:
-        """Handle a file that caused an error during processing."""
-        assert self.error_folder is not None
-        base_name, ext = path.splitext(path.basename(file))
-
-        # Lock for thread-safe file existence check and move/copy
-        with self._file_lock:
-            dest_file = path.join(self.error_folder, path.basename(file))
-
-            # Handle duplicate filenames in error folder
-            counter = 1
-            while path.exists(dest_file):
-                dest_file = path.join(
-                    self.error_folder, f"{base_name}_{counter}{ext}"
-                )
-                counter += 1
-
-            if not self.dry_run:
-                if self.move_files:
-                    move(file, dest_file)
-                else:
-                    copy2(file, dest_file)
-
-        self._track_file("error")
-        logging.error(f"Error processing {file}: {error!s}")
+        if placed.outcome is Outcome.DUPLICATE:
+            with self._counter_lock:
+                self.duplicates += 1
+        else:
+            self._track_file(kind)
 
     def _track_file(self, ext: str) -> None:
         """Track processed file counts by extension (thread-safe)."""
@@ -247,40 +275,73 @@ class MediaFileSorter:
             self.files_by_type[ext] = self.files_by_type.get(ext, 0) + 1
 
     def remove_empty_folders(self, directory: str) -> None:
-        """Remove empty directories in a directory tree (leaf dirs only)."""
+        """Remove empty directories below a directory.
+
+        Hidden folders and the destination are left alone.
+        """
         print(f"Checking for empty folders in: {directory}")
 
-        # Walk bottom-up to remove nested empty dirs properly
-        empty_dirs: list[str] = []
-        for dirpath, dirnames, filenames in walk(directory, topdown=False):
-            if not dirnames and not filenames and dirpath != directory:
-                empty_dirs.append(dirpath)
-
-        for dir_path in empty_dirs:
+        for dir_path, _, _ in walk(directory, topdown=False):
+            parts = path.relpath(dir_path, directory).split(os.sep)
+            if parts == ["."] or any(map(is_skipped_folder, parts)):
+                continue
+            if same_file(dir_path, self.dest_dir):
+                continue
             try:
-                rmdir(dir_path)  # Only removes leaf directory, not parents
+                rmdir(dir_path)  # Fails unless the folder is empty
                 print(f"Removed empty directory: {dir_path}")
             except OSError:
-                pass  # Directory not empty or already removed
+                pass
+
+    def _summary(self, found: int) -> list[str]:
+        """Account for every file that was found."""
+        verb = "moved" if self.move_files else "copied"
+        lines = [f"Files found: {found}"]
+        lines.append(
+            f"Files {'to be ' if self.dry_run else ''}{verb}: "
+            f"{self.total_files_processed}"
+        )
+        for kind, count in sorted(self.files_by_type.items()):
+            lines.append(f"  {kind or '(no extension)'}: {count}")
+        lines.append(f"Already in the right folder: {self.already_in_place}")
+        fate = (
+            "deleted"
+            if self.move_files and self.delete_duplicates
+            else "left in source"
+        )
+        lines.append(
+            f"Identical copy already sorted, {fate}: {self.duplicates}"
+        )
+        lines.append(
+            f"Skipped (outside date range): {self.skipped_by_date_range}"
+        )
+        lines.append(f"Failed and left in place: {len(self.failed_files)}")
+        return lines
 
     def sort(self) -> None:
         """Sort all media files from source to destination."""
+        validate_date_format(self.date_format)
+        if not self.dry_run:
+            check_persistent(self.dest_dir)
         self.create_destination_folders()
 
-        # Clean .DS_Store files from source before processing
-        if not self.dry_run:
+        # Copy mode promises to leave the source as it was
+        if self.move_files and not self.dry_run:
             print("Cleaning .DS_Store files from source...")
             remove_ds_store_files(self.source_dir, verbose=False)
 
-        # Find all non-hidden files
+        log_path = path.realpath(self.log_file) if self.log_file else None
+        skipped: list[str] = []
         media_files = [
-            path.join(root, filename)
-            for root, _, files in walk(self.source_dir)
-            for filename in files
-            if not filename.startswith(".")
+            file
+            for file in iter_files(self.source_dir, self.exclude, skipped)
+            if path.realpath(file) != log_path
         ]
 
         print(f"Found {len(media_files)} files to process")
+
+        if skipped:
+            print("Skipped: " + ", ".join(skipped))
 
         if self.dry_run:
             print("[DRY RUN] No files will be moved")
@@ -298,27 +359,28 @@ class MediaFileSorter:
                 f"Day begins at: {self.day_begins}:00 (earlier hours count as previous day)"
             )
 
-        thread_map(self.process_file, media_files)
-
-        # Write summary log
-        if self.log_file:
-            with open(self.log_file, "w") as log:
-                log.write(
-                    f"Total Files Processed: {self.total_files_processed}\n"
+        dates = read_media_dates(
+            media_files, self.timezone, show_progress=True
+        )
+        # Sidecars last: they take the name that their photo ended up with
+        for desc, group in (
+            ("Sorting", [f for f in media_files if not dates[f].owner]),
+            ("Sidecars", [f for f in media_files if dates[f].owner]),
+        ):
+            if group:
+                thread_map(
+                    lambda file: self.process_file(file, dates[file]),
+                    group,
+                    desc=desc,
                 )
-                if self.skipped_by_date_range > 0:
-                    log.write(
-                        f"Skipped (outside date range): {self.skipped_by_date_range}\n"
-                    )
-                for ext, count in self.files_by_type.items():
-                    log.write(f"Files with Extension {ext}: {count}\n")
-            print(f"Log written to '{self.log_file}'")
 
-        print(f"Media files sorted into '{self.dest_dir}'")
-        if self.skipped_by_date_range > 0:
-            print(
-                f"Skipped {self.skipped_by_date_range} files outside date range"
-            )
+        summary = self._summary(len(media_files))
+        print("\n".join(summary))
+        if self.log_file:
+            # Append: the application log goes to the same file
+            with open(self.log_file, "a") as log:
+                log.write("\n".join(summary) + "\n")
+            print(f"Log written to '{self.log_file}'")
 
         # Clean up empty source folders
         if self.move_files and not self.dry_run:

@@ -214,14 +214,22 @@ class TestGetMediaDate:
 
         # Mock ExifTool to return a different date than filename
         class MockExifToolHelper:
+            def __init__(self, **kwargs):
+                pass
+
             def __enter__(self):
                 return self
 
             def __exit__(self, *args):
                 pass
 
-            def get_metadata(self, file_path: str):
-                return [{"EXIF:DateTimeOriginal": "2024:01:01 10:00:00"}]
+            def get_metadata(self, files, params=None):
+                return [
+                    {
+                        "SourceFile": files[0],
+                        "EXIF:DateTimeOriginal": "2024:01:01 10:00:00",
+                    }
+                ]
 
         import exif_sorter.utils.exif
 
@@ -239,16 +247,19 @@ class TestGetMediaDate:
         aae_file.write_text("aae content")
 
         class MockExifToolHelper:
+            def __init__(self, **kwargs):
+                pass
+
             def __enter__(self):
                 return self
 
             def __exit__(self, *args):
                 pass
 
-            def get_metadata(self, file_path: str):
+            def get_metadata(self, files, params=None):
                 return [
                     {
-                        "File:FileType": "AAE",
+                        "SourceFile": files[0],
                         "File:FileModifyDate": "2023:12:25 14:30:22",
                     }
                 ]

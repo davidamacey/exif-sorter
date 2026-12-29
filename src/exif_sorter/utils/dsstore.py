@@ -28,17 +28,25 @@ def find_ds_store_files(directory: str) -> list[str]:
     ]
 
 
-def remove_ds_store_files(directory: str, verbose: bool = True) -> list[str]:
+def remove_ds_store_files(
+    directory: str, verbose: bool = True, dry_run: bool = False
+) -> list[str]:
     """Remove all .DS_Store files from a directory tree.
 
     Args:
         directory: Path to directory to clean
         verbose: Print progress messages
+        dry_run: Only list the files
 
     Returns:
         List of result messages
     """
     ds_store_files = find_ds_store_files(directory)
+
+    if dry_run:
+        results = [f"Would remove '{file}'" for file in ds_store_files]
+        print("\n".join([*results, f"{len(results)} .DS_Store files"]))
+        return results
 
     if verbose:
         print(f"Removing {len(ds_store_files)} .DS_Store files")

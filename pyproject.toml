@@ -1,25 +1,27 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0"]  # First version with SPDX licenses
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "exif-sorter"
-version = "1.1.1"
-description = "Organize photos, videos, and audio files by EXIF/ID3 creation date"
+version = "2.0.0"
+description = "Safely organize photos, videos, and audio into date folders, audit a library, and set duplicates aside"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [{name = "David A. Macey", email = "davidamacey@gmail.com"}]
-keywords = ["exif", "photos", "organize", "media", "sort", "videos", "images", "audio", "id3", "quicktime", "docker", "exiftool"]
+keywords = ["exif", "photos", "organize", "media", "sort", "videos", "images", "audio", "id3", "quicktime", "docker", "exiftool", "deduplicate", "backup"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
-    "Operating System :: OS Independent",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Multimedia :: Graphics",
     "Topic :: System :: Filesystems",
     "Typing :: Typed",
@@ -28,6 +30,7 @@ dependencies = [
     "PyExifTool>=0.5.6,<1.0",
     "imohash>=1.1.0,<2.0",
     "tqdm>=4.66.0,<5.0",
+    "tzdata",  # Slim containers and Windows have no timezone database
 ]
 
 [project.scripts]
@@ -36,17 +39,18 @@ exif-sorter = "exif_sorter.cli:main"
 [project.optional-dependencies]
 dev = [
     "build>=1.0.0",
-    "ipykernel>=6.0",
-    "jupyter>=1.0",
     "mypy>=1.0",
+    "pre-commit>=4.0",
     "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "ruff>=0.8.0",
+    "pytest-cov>=7.0",
+    "pytest-xdist>=3.0",
+    "ruff>=0.17,<0.18",
+    "twine>=6.0",
 ]
 
 [project.urls]
 Homepage = "https://github.com/davidamacey/exif-sorter"
-Documentation = "https://github.com/davidamacey/exif-sorter#readme"
+Documentation = "https://davidamacey.github.io/exif-sorter/"
 Repository = "https://github.com/davidamacey/exif-sorter"
 Changelog = "https://github.com/davidamacey/exif-sorter/blob/main/CHANGELOG.md"
 Issues = "https://github.com/davidamacey/exif-sorter/issues"
@@ -80,10 +84,21 @@ indent-style = "space"
 docstring-code-format = true
 
 [tool.mypy]
+files = ["src"]
 python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source_pkgs = ["exif_sorter"]
+branch = true
+parallel = true
+patch = ["subprocess"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

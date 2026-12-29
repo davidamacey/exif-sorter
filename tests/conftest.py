@@ -108,14 +108,17 @@ def mock_exiftool_metadata(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     }
 
     class MockExifToolHelper:
+        def __init__(self, **kwargs):
+            pass
+
         def __enter__(self):
             return self
 
         def __exit__(self, *args):
             pass
 
-        def get_metadata(self, file_path: str) -> list[dict[str, Any]]:
-            return [metadata]
+        def get_metadata(self, files, params=None) -> list[dict[str, Any]]:
+            return [{"SourceFile": files[0], **metadata}]
 
     import exif_sorter.utils.exif
 
@@ -131,14 +134,17 @@ def mock_exiftool_no_date(monkeypatch: pytest.MonkeyPatch) -> None:
     """Mock ExifToolHelper to return metadata without date."""
 
     class MockExifToolHelper:
+        def __init__(self, **kwargs):
+            pass
+
         def __enter__(self):
             return self
 
         def __exit__(self, *args):
             pass
 
-        def get_metadata(self, file_path: str) -> list[dict[str, Any]]:
-            return [{"File:FileType": "JPEG"}]
+        def get_metadata(self, files, params=None) -> list[dict[str, Any]]:
+            return [{"SourceFile": files[0]}]
 
     import exif_sorter.utils.exif
 
@@ -152,13 +158,16 @@ def mock_exiftool_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """Mock ExifToolHelper to raise an error."""
 
     class MockExifToolHelper:
+        def __init__(self, **kwargs):
+            pass
+
         def __enter__(self):
             return self
 
         def __exit__(self, *args):
             pass
 
-        def get_metadata(self, file_path: str) -> list[dict[str, Any]]:
+        def get_metadata(self, files, params=None) -> list[dict[str, Any]]:
             raise RuntimeError("ExifTool error")
 
     import exif_sorter.utils.exif

@@ -367,13 +367,15 @@ class TestMediaFileSorterFileOperations:
         dest_folder = temp_dest_dir / "2023-12-25"
         assert not dest_folder.exists()
 
+    @pytest.mark.parametrize("delete", [False, True])
     def test_handle_duplicate_file_same_content(
         self,
+        delete: bool,
         temp_source_dir: Path,
         temp_dest_dir: Path,
         mock_exiftool_metadata,
     ):
-        """Test duplicate file with same content is skipped."""
+        """Test a duplicate stays in the source unless deletion is asked."""
         # Create original file in destination
         dest_folder = temp_dest_dir / "2023-12-25"
         dest_folder.mkdir(parents=True)
@@ -388,10 +390,11 @@ class TestMediaFileSorterFileOperations:
         sorter.move_files = True
         sorter.create_destination_folders()
 
+        sorter.delete_duplicates = delete
         sorter.process_file(str(source_file))
 
-        # Source file should be removed (duplicate)
-        assert not source_file.exists()
+        assert source_file.exists() is not delete
+        assert dest_file.read_text() == "fake image data"
 
         # Only one file in destination
         assert len(list(dest_folder.glob("*"))) == 1
